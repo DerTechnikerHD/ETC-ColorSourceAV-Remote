@@ -1,10 +1,16 @@
 #include "UIManager.h"
 #include "../config/HardwareConfig.h"
+#include "BounceBuffer.h"
 #include "Theme.h"
 #include "views/MainLayout.h"
 #include <esp_lcd_panel_rgb.h>
 #include <esp_lcd_panel_ops.h>
+#include <esp32s3/rom/cache.h>
+#ifdef UI_DEBUG
+#include <esp_async_memcpy.h>
+#endif
 #include <Wire.h>
+#include <driver/gpio.h>
 #include <driver/ledc.h>
 #include <TAMC_GT911.h>
 
@@ -15,10 +21,33 @@ static lv_color_t* _buf2 = nullptr;
 static esp_lcd_panel_handle_t _panel_handle = nullptr;
 static SemaphoreHandle_t      _vsync_sem    = nullptr;
 
+// Unsichtbarer zweiter Bildspeicher im PSRAM, siehe _lvgl_flush_cb()
+static uint16_t* _back = nullptr;
+static bool      _bounce = false;
+static bool      _row_dirty[LCD_V_RES] = {};
+static uint32_t  _last_copy_us = 0;
+static int       _last_copy_rows = 0;
+
+const uint16_t* ui_framebuffer() { return _back; }
+void ui_flush_stats(uint32_t& us, int& rows) { us = _last_copy_us; rows = _last_copy_rows; }
+
+// ── UI-Aufträge aus anderen Tasks ─────────────────────────────
+struct UiJob { void (*cb)(void*); void* ud; };
+static QueueHandle_t _ui_queue = nullptr;
+
+bool ui_post(void (*cb)(void*), void* user_data) {
+    if (!_ui_queue) return false;
+    UiJob job{cb, user_data};
+    return xQueueSend(_ui_queue, &job, pdMS_TO_TICKS(50)) == pdTRUE;
+}
+
 static bool IRAM_ATTR _on_frame_trans_done(esp_lcd_panel_handle_t,
                                             esp_lcd_rgb_panel_event_data_t*,
                                             void* user_ctx) {
     BaseType_t woken = pdFALSE;
+#ifdef UI_DEBUG
+    bounce_frame_end();
+#endif
     xSemaphoreGiveFromISR((SemaphoreHandle_t)user_ctx, &woken);
     return woken == pdTRUE;
 }
@@ -33,22 +62,135 @@ static int16_t _last_touch_x = 0, _last_touch_y = 0;
 static uint16_t _gt_xmax = LCD_H_RES;  // wird in _initTouch() aus GT911-Config gelesen
 static uint16_t _gt_ymax = LCD_V_RES;
 
+// Das Display liest per DMA am Cache vorbei: geänderte Zeilen vorher ins PSRAM schreiben
+static void _write_back_dirty(uint16_t* fb) {
+    for (int y = 0; y < LCD_V_RES; ) {
+        if (!_row_dirty[y]) { y++; continue; }
+        int y0 = y;
+        while (y < LCD_V_RES && _row_dirty[y]) y++;
+        Cache_WriteBack_Addr((uint32_t)(fb + y0 * LCD_H_RES), (y - y0) * LCD_H_RES * 2);
+    }
+}
+
+#ifdef UI_DEBUG
+static uint32_t _storm_until = 0, _stale_frames = 0, _checked = 0;
+static int _stale_rows = 0, _stale_first = LCD_V_RES, _stale_last = -1;
+
+// Liest den Bildspeicher per DMA, also so wie das Display, und vergleicht mit der Sicht der CPU
+static void _check_stale(const uint16_t* fb) {
+    static async_memcpy_t mcp = nullptr;
+    static uint8_t* line = nullptr;
+    static SemaphoreHandle_t done = xSemaphoreCreateBinary();
+    if (!mcp) {
+        async_memcpy_config_t mc = ASYNC_MEMCPY_DEFAULT_CONFIG();
+        mc.psram_trans_align = 64;
+        if (esp_async_memcpy_install(&mc, &mcp) != ESP_OK) { Serial.println("[UiDebug] kein DMA frei"); return; }
+        line = (uint8_t*)heap_caps_malloc(LCD_H_RES * 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    }
+    int rows = 0;
+    // Von unten nach oben: Zuletzt kopierte Zeilen zuerst, sonst verdrängt das Lesen sie aus dem Cache
+    for (int y = LCD_V_RES - 1; y >= 0; y--) {
+        esp_async_memcpy(mcp, line, (void*)(fb + y * LCD_H_RES), LCD_H_RES * 2,
+            [](async_memcpy_t, async_memcpy_event_t*, void* s) { BaseType_t w = 0; xSemaphoreGiveFromISR((SemaphoreHandle_t)s, &w); return w == pdTRUE; }, done);
+        if (!xSemaphoreTake(done, pdMS_TO_TICKS(50))) { Serial.println("[UiDebug] DMA haengt"); return; }
+        if (memcmp(line, fb + y * LCD_H_RES, LCD_H_RES * 2) == 0) continue;
+        rows++;
+        if (y < _stale_first) _stale_first = y;
+        if (y > _stale_last) _stale_last = y;
+    }
+    _checked++;
+    if (rows) _stale_frames++;
+    if (rows > _stale_rows) _stale_rows = rows;
+}
+#endif
+
 // ── Display-Flush ─────────────────────────────────────────────
 void UIManager::_lvgl_flush_cb(lv_display_t* disp, const lv_area_t* area, uint8_t* px_map) {
-    esp_lcd_panel_draw_bitmap(
-        _panel_handle,
-        area->x1, area->y1, area->x2 + 1, area->y2 + 1,
-        (uint16_t*)px_map);
+    // LVGL zeichnet in Streifen. Die kommen in den unsichtbaren Bildspeicher, erst
+    // das fertige Bild wird zwischen zwei Bildern umgeschaltet (kein Flackern).
+    const int w = area->x2 - area->x1 + 1;
+    const uint16_t* src = (const uint16_t*)px_map;
+    for (int y = area->y1; y <= area->y2; y++, src += w) {
+        memcpy(_back + y * LCD_H_RES + area->x1, src, w * sizeof(uint16_t));
+        _row_dirty[y] = true;
+    }
 
     if (lv_display_flush_is_last(disp)) {
-        xSemaphoreTake(_vsync_sem, pdMS_TO_TICKS(50));
+        uint32_t t0 = micros();
+        int rows = 0;
+        for (int y = 0; y < LCD_V_RES; y++) rows += _row_dirty[y];
+
+        if (_bounce) {
+            uint16_t* shown = (uint16_t*)bounce_shown();
+            _write_back_dirty(_back);
+            bounce_show(_back);
+            do {
+                xSemaphoreTake(_vsync_sem, 0);
+                xSemaphoreTake(_vsync_sem, pdMS_TO_TICKS(50));
+            } while (bounce_shown() != _back);
+#ifdef UI_DEBUG
+            if ((int32_t)(_storm_until - millis()) > 0) _check_stale(_back);
+#endif
+            // Der alte Speicher ist jetzt frei: auf denselben Stand bringen
+            for (int y = 0; y < LCD_V_RES; y++) {
+                if (!_row_dirty[y]) continue;
+                memcpy(shown + y * LCD_H_RES, _back + y * LCD_H_RES, LCD_H_RES * 2);
+                if (y % 4 == 3) delayMicroseconds(60);   // dem Display Luft am PSRAM lassen
+            }
+            // Sonst liegen die letzten Zeilen nur im Cache, und das Display zeigt dort beim
+            // nächsten Umschalten noch den alten Inhalt
+            _write_back_dirty(shown);
+            _back = shown;
+        } else {
+            for (int y = 0; y < LCD_V_RES; y++)
+                if (_row_dirty[y]) esp_lcd_panel_draw_bitmap(_panel_handle, 0, y, LCD_H_RES, y + 1, _back + y * LCD_H_RES);
+        }
+        memset(_row_dirty, 0, sizeof(_row_dirty));
+        _last_copy_us = micros() - t0;
+        _last_copy_rows = rows;
     }
     lv_display_flush_ready(disp);
 }
 
+#ifdef UI_DEBUG
+// Nachgestelltes Schnelltippen: 90 ms drücken, 60 ms loslassen
+static uint32_t _garbage = 0, _reads = 0;
+static int _storm_x = 0, _storm_y = 0;
+static bool _storm_alt = false;
+void ui_debug_storm(int x, int y, uint32_t ms, bool alternate) {
+    _storm_x = x; _storm_y = y; _storm_alt = alternate; _storm_until = millis() + ms;
+}
+void ui_debug_report() {
+    // Gegenprobe: eine Zeile ändern, ohne sie ins PSRAM zu schreiben. Das muss auffallen.
+    uint32_t c = _checked, f = _stale_frames; int r = _stale_rows, a = _stale_first, z = _stale_last;
+    _stale_rows = 0;
+    uint16_t* row = _back + 470 * LCD_H_RES;
+    for (int i = 0; i < LCD_H_RES; i++) row[i] ^= 0xFFFF;
+    _check_stale(_back);
+    for (int i = 0; i < LCD_H_RES; i++) row[i] ^= 0xFFFF;
+    Serial.printf("[UiDebug] Gegenprobe: %d Zeilen erkannt\n", _stale_rows);
+    _checked = c; _stale_frames = f; _stale_rows = r; _stale_first = a; _stale_last = z;
+    Serial.printf("[UiDebug] %u von %u Bildern mit veralteten Zeilen (max %d, Zeile %d-%d), Touch: %u von %u Antworten unsinnig\n",
+        (unsigned)_stale_frames, (unsigned)_checked, _stale_rows, _stale_first, _stale_last, (unsigned)_garbage, (unsigned)_reads);
+    _garbage = _reads = _stale_frames = _checked = 0;
+    _stale_rows = 0; _stale_first = LCD_V_RES; _stale_last = -1;
+}
+#endif
+
 // ── Touch-Callback für LVGL ───────────────────────────────────
 void UIManager::_lvgl_touch_cb(lv_indev_t* indev, lv_indev_data_t* data) {
     _ts.read();
+#ifdef UI_DEBUG
+    _reads++;
+    if (_ts.touches > 5) _garbage++;
+    if ((int32_t)(_storm_until - millis()) > 0) {
+        bool down = millis() % 150 < 90;
+        bool other = _storm_alt && millis() / 150 % 2;    // jeder zweite Tipp auf "Ton aus"
+        data->point.x = other ? 430 : _storm_x; data->point.y = other ? 28 : _storm_y;
+        data->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+        return;
+    }
+#endif
 
     // Koordinaten immer setzen – auch bei RELEASED (letzter Punkt),
     // damit LVGL den Hit-Test am richtigen Objekt durchführt.
@@ -107,6 +249,12 @@ void UIManager::_initDisplay() {
     cfg.flags.fb_in_psram   = true;
 
     ESP_ERROR_CHECK(esp_lcd_new_rgb_panel(&cfg, &_panel_handle));
+    // Die Displayleitungen stören das WLAN (2,4 GHz). Schwächste Treiberstufe:
+    // Antwortzeit im Test 24 statt 84 ms, in ungünstigen Fällen sonst Paketverlust.
+    for (int pin : data_pins) gpio_set_drive_capability((gpio_num_t)pin, GPIO_DRIVE_CAP_0);
+    for (int pin : {PIN_LCD_DE, PIN_LCD_HSYNC, PIN_LCD_VSYNC, PIN_LCD_PCLK})
+        gpio_set_drive_capability((gpio_num_t)pin, GPIO_DRIVE_CAP_0);
+
     ESP_ERROR_CHECK(esp_lcd_panel_reset(_panel_handle));
     ESP_ERROR_CHECK(esp_lcd_panel_init(_panel_handle));
 
@@ -115,6 +263,9 @@ void UIManager::_initDisplay() {
     for (int y = 0; y < LCD_V_RES; y++) {
         esp_lcd_panel_draw_bitmap(_panel_handle, 0, y, LCD_H_RES, y + 1, blackLine);
     }
+
+    _bounce = bounce_begin();
+    if (!_bounce) Serial.println("[UIManager] Display-Vorratspuffer nicht aktiv, Bild kann zittern");
 }
 
 // ── I2C-Bus-Recovery: SCL 9× toggeln um festgeklemmten Bus zu lösen ─────────
@@ -163,6 +314,8 @@ void UIManager::_initTouch() {
 
 // ── Hauptinitialisierung ──────────────────────────────────────
 void UIManager::begin() {
+    _ui_queue = xQueueCreate(32, sizeof(UiJob));
+
     _initDisplay();
     _initTouch();
 
@@ -170,8 +323,10 @@ void UIManager::begin() {
     _buf1 = (lv_color_t*)heap_caps_malloc(bufBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
     _buf2 = (lv_color_t*)heap_caps_malloc(bufBytes, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
 
-    if (!_buf1 || !_buf2) {
-        Serial.printf("[UIManager] FEHLER: SRAM malloc! frei=%u\n",
+    _back = (uint16_t*)heap_caps_aligned_calloc(64, LCD_H_RES * LCD_V_RES, sizeof(uint16_t), MALLOC_CAP_SPIRAM);
+
+    if (!_buf1 || !_buf2 || !_back) {
+        Serial.printf("[UIManager] FEHLER: malloc! SRAM frei=%u\n",
                       (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
         for (;;) vTaskDelay(1000);
     }
@@ -200,7 +355,7 @@ void UIManager::begin() {
     lv_obj_set_style_bg_color(lv_screen_active(), C_BG, 0);
     lv_obj_set_style_bg_opa(lv_screen_active(), LV_OPA_COVER, 0);
 
-    theme_init();
+    theme_init(disp);
     MainLayout::instance().build();
 
     xTaskCreatePinnedToCore(uiTaskEntry, "UITask", 16384, this, 5, nullptr, 1);
@@ -215,7 +370,9 @@ void UIManager::_runTask() {
     lv_timer_t* rdTimer = lv_indev_get_read_timer(_indev);
     if (rdTimer) lv_timer_pause(rdTimer);
 
+    UiJob job;
     for (;;) {
+        while (xQueueReceive(_ui_queue, &job, 0) == pdTRUE) job.cb(job.ud);
         lv_timer_handler();
         if (_indev) lv_indev_read(_indev);
         vTaskDelay(pdMS_TO_TICKS(5));

@@ -3,8 +3,8 @@
 #include "../../api/ColorSourceAPI.h"
 #include <string.h>
 
-static const int NAV_H  = 36;  // Höhe der Navigationsleiste
-static const int GAP    = 3;   // Abstand zwischen Fadern
+static const int NAV_H  = 56;  // Höhe der Navigationsleiste
+static const int GAP    = 4;   // Abstand zwischen Fadern
 
 // ── Callbacks ────────────────────────────────────────────────────
 
@@ -51,38 +51,13 @@ void PlaybacksView::init(lv_obj_t* parent) {
     lv_obj_set_flex_flow(nav, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(nav, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
-    // Seite – Button
-    lv_obj_t* btnPrev = lv_button_create(nav);
-    lv_obj_set_size(btnPrev, 110, 26);
-    lv_obj_add_style(btnPrev, style_btn(), 0);
-    lv_obj_add_event_cb(btnPrev, [](lv_event_t*) {
+    ui_button(nav, LV_SYMBOL_LEFT "  Seite zurück", 180, TOUCH_H, [](lv_event_t*) {
         ColorSourceAPI::instance().sendCmd("cs/playbacks/changePage/-1");
-    }, LV_EVENT_CLICKED, nullptr);
-    {
-        lv_obj_t* lbl = lv_label_create(btnPrev);
-        lv_label_set_text(lbl, LV_SYMBOL_LEFT " Seite -");
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
-        lv_obj_center(lbl);
-    }
-
-    _lblPage = lv_label_create(nav);
-    lv_label_set_text(_lblPage, "Seite 1");
-    lv_obj_set_style_text_color(_lblPage, C_TEXT_DIM, 0);
-    lv_obj_set_style_text_font(_lblPage, &lv_font_montserrat_14, 0);
-
-    // Seite + Button
-    lv_obj_t* btnNext = lv_button_create(nav);
-    lv_obj_set_size(btnNext, 110, 26);
-    lv_obj_add_style(btnNext, style_btn(), 0);
-    lv_obj_add_event_cb(btnNext, [](lv_event_t*) {
+    });
+    _lblPage = ui_label(nav, "Seite 1", &font_l, C_TEXT);
+    ui_button(nav, "Seite vor  " LV_SYMBOL_RIGHT, 180, TOUCH_H, [](lv_event_t*) {
         ColorSourceAPI::instance().sendCmd("cs/playbacks/changePage/1");
-    }, LV_EVENT_CLICKED, nullptr);
-    {
-        lv_obj_t* lbl = lv_label_create(btnNext);
-        lv_label_set_text(lbl, "Seite + " LV_SYMBOL_RIGHT);
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
-        lv_obj_center(lbl);
-    }
+    });
 
     // ── Fader-Grid (füllt restliche Höhe) ─────────────────────────
     _faderGrid = lv_obj_create(_root);
@@ -96,9 +71,9 @@ void PlaybacksView::init(lv_obj_t* parent) {
 
     // Platzhalter "Keine Playbacks" (anfangs sichtbar bis erstes Update)
     _lblEmpty = lv_label_create(_faderGrid);
-    lv_label_set_text(_lblEmpty, "Warte auf Konsole...");
+    lv_label_set_text(_lblEmpty, "Playbacks erscheinen, sobald die Konsole verbunden ist.");
     lv_obj_set_style_text_color(_lblEmpty, C_TEXT_DIM, 0);
-    lv_obj_set_style_text_font(_lblEmpty, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(_lblEmpty, &font_m, 0);
     lv_obj_center(_lblEmpty);
 }
 
@@ -129,7 +104,7 @@ void PlaybacksView::_rebuild(const PlaybacksData& data) {
     _lblEmpty = lv_label_create(_faderGrid);
     lv_label_set_text(_lblEmpty, "Keine Playbacks auf dieser Seite");
     lv_obj_set_style_text_color(_lblEmpty, C_TEXT_DIM, 0);
-    lv_obj_set_style_text_font(_lblEmpty, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(_lblEmpty, &font_m, 0);
     lv_obj_center(_lblEmpty);
 
     if (_activeCount == 0) return;   // Platzhalter bleibt sichtbar
@@ -154,7 +129,7 @@ void PlaybacksView::_rebuild(const PlaybacksData& data) {
     int startX  = (CONTENT_W - totalW) / 2 + GAP;
 
     // Slider-Höhe: FADER_H - 6(pad) - 80(Labels oben) - 4(unten-Abstand)
-    const int SLIDER_H = FADER_H - 90;
+    const int SLIDER_H = FADER_H - 138;
 
     for (int slot = 0; slot < _activeCount; slot++) {
         const int apiIdx = activeApiIdx[slot];
@@ -179,32 +154,33 @@ void PlaybacksView::_rebuild(const PlaybacksData& data) {
         lv_obj_t* numLbl = lv_label_create(fader);
         lv_label_set_text_fmt(numLbl, "%d", apiIdx + 1);
         lv_obj_align(numLbl, LV_ALIGN_TOP_MID, 0, 0);
-        lv_obj_set_style_text_color(numLbl, C_MUTED, 0);
-        lv_obj_set_style_text_font(numLbl, &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(numLbl, C_TEXT_DIM, 0);
+        lv_obj_set_style_text_font(numLbl, &font_s, 0);
 
         // Name (unter Nummer)
         _faderNames[slot] = lv_label_create(fader);
         lv_label_set_text(_faderNames[slot], pb.text[0] ? pb.text : "--");
-        lv_obj_align(_faderNames[slot], LV_ALIGN_TOP_MID, 0, 14);
-        lv_obj_set_style_text_font(_faderNames[slot], &lv_font_montserrat_12, 0);
+        lv_obj_align(_faderNames[slot], LV_ALIGN_TOP_MID, 0, 18);
+        lv_obj_set_height(_faderNames[slot], 17);
+        lv_obj_set_style_text_align(_faderNames[slot], LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(_faderNames[slot], &font_s, 0);
         lv_obj_set_style_text_color(_faderNames[slot], C_TEXT, 0);
         lv_obj_set_width(_faderNames[slot], faderW - 8);
         lv_label_set_long_mode(_faderNames[slot], LV_LABEL_LONG_DOT);
 
         // GO-Button
         _faderGoBtns[slot] = lv_button_create(fader);
-        lv_obj_set_size(_faderGoBtns[slot], faderW - 10, 28);
-        lv_obj_align(_faderGoBtns[slot], LV_ALIGN_TOP_MID, 0, 30);
+        lv_obj_set_size(_faderGoBtns[slot], faderW - 10, TOUCH_H);
+        lv_obj_align(_faderGoBtns[slot], LV_ALIGN_TOP_MID, 0, 42);
         lv_obj_set_style_bg_color(_faderGoBtns[slot], C_GREEN_DIM, 0);
-        lv_obj_set_style_border_color(_faderGoBtns[slot], C_GREEN, 0);
-        lv_obj_set_style_border_width(_faderGoBtns[slot], 1, 0);
-        lv_obj_set_style_radius(_faderGoBtns[slot], 2, 0);
+        lv_obj_set_style_shadow_width(_faderGoBtns[slot], 0, 0);
+        lv_obj_set_style_radius(_faderGoBtns[slot], 6, 0);
         lv_obj_add_event_cb(_faderGoBtns[slot], _go_cb, LV_EVENT_CLICKED, (void*)(intptr_t)apiIdx);
         {
             lv_obj_t* lbl = lv_label_create(_faderGoBtns[slot]);
             lv_label_set_text(lbl, LV_SYMBOL_PLAY);
-            lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
-            lv_obj_set_style_text_color(lbl, C_GREEN, 0);
+            lv_obj_set_style_text_font(lbl, &font_l, 0);
+            lv_obj_set_style_text_color(lbl, C_TEXT, 0);
             lv_obj_center(lbl);
         }
 
@@ -212,14 +188,21 @@ void PlaybacksView::_rebuild(const PlaybacksData& data) {
         _faderLabels[slot] = lv_label_create(fader);
         int pct = pb.level * 100 / 255;
         lv_label_set_text_fmt(_faderLabels[slot], "%d%%", pct);
-        lv_obj_align(_faderLabels[slot], LV_ALIGN_TOP_MID, 0, 62);
-        lv_obj_set_style_text_color(_faderLabels[slot], C_ACCENT, 0);
-        lv_obj_set_style_text_font(_faderLabels[slot], &lv_font_montserrat_12, 0);
+        lv_obj_align(_faderLabels[slot], LV_ALIGN_TOP_MID, 0, 96);
+        lv_obj_set_style_text_color(_faderLabels[slot], C_TEXT, 0);
+        lv_obj_set_style_text_font(_faderLabels[slot], &font_m, 0);
 
         // Vertikaler Slider (füllt Rest bis unten, kein Überlap mehr mit Nummer)
         _faderSliders[slot] = lv_slider_create(fader);
         lv_slider_set_range(_faderSliders[slot], 0, 255);
-        lv_obj_set_size(_faderSliders[slot], 14, SLIDER_H > 40 ? SLIDER_H : 40);
+        lv_obj_set_size(_faderSliders[slot], 26, SLIDER_H > 40 ? SLIDER_H : 40);
+        // Reine Anzeige: die Konsole nimmt per HTTP keinen Fader-Wert an
+        lv_obj_remove_flag(_faderSliders[slot], LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_opa(_faderSliders[slot], LV_OPA_TRANSP, LV_PART_KNOB);
+        lv_obj_set_style_radius(_faderSliders[slot], 4, LV_PART_MAIN);
+        lv_obj_set_style_radius(_faderSliders[slot], 4, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(_faderSliders[slot], C_SURFACE2, LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(_faderSliders[slot], LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_align(_faderSliders[slot], LV_ALIGN_BOTTOM_MID, 0, -4);
         lv_slider_set_value(_faderSliders[slot], pb.level, LV_ANIM_OFF);
     }
@@ -227,8 +210,18 @@ void PlaybacksView::_rebuild(const PlaybacksData& data) {
 
 // ── Update ───────────────────────────────────────────────────────
 
+// Label nur bei geändertem Text setzen, sonst zeichnet LVGL bei jedem Poll neu.
+// (Vergleich mit dem Label-Text ginge bei LONG_DOT schief: der wird gekürzt.)
+static void _setText(lv_obj_t* lbl, const String& txt) {
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < txt.length(); i++) h = (h ^ (uint8_t)txt[i]) * 16777619u;
+    if ((uint32_t)(uintptr_t)lv_obj_get_user_data(lbl) == h) return;
+    lv_obj_set_user_data(lbl, (void*)(uintptr_t)h);
+    lv_label_set_text(lbl, txt.c_str());
+}
+
 void PlaybacksView::update(const PlaybacksData& data) {
-    lv_label_set_text_fmt(_lblPage, "Seite %d", data.playbackPage);
+    _setText(_lblPage, String("Seite ") + data.playbackPage);
 
     // Bitmask der aktiven Playbacks → nur bei Änderung neu aufbauen
     uint16_t newMask = 0;
@@ -248,9 +241,9 @@ void PlaybacksView::update(const PlaybacksData& data) {
         if (!_faderSliders[slot]) continue;
 
         lv_slider_set_value(_faderSliders[slot], pb.level, LV_ANIM_OFF);
-        lv_label_set_text_fmt(_faderLabels[slot], "%d%%", pb.level * 100 / 255);
+        _setText(_faderLabels[slot], String(pb.level * 100 / 255) + "%");
         if (_faderNames[slot]) {
-            lv_label_set_text(_faderNames[slot], pb.text[0] ? pb.text : "--");
+            _setText(_faderNames[slot], pb.text[0] ? pb.text : "--");
         }
     }
 }
@@ -260,5 +253,5 @@ void PlaybacksView::update(const PlaybacksData& data) {
 void PlaybacksView::setFaderLevel(int slot, int level) {
     if (slot < 0 || slot >= _activeCount || !_faderSliders[slot]) return;
     lv_slider_set_value(_faderSliders[slot], level * 255 / 100, LV_ANIM_OFF);
-    if (_faderLabels[slot]) lv_label_set_text_fmt(_faderLabels[slot], "%d%%", level);
+    if (_faderLabels[slot]) _setText(_faderLabels[slot], String(level) + "%");
 }

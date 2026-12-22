@@ -18,8 +18,9 @@ private:
     lv_obj_t* _stageCont = nullptr;
     lv_obj_t* _cells[MAX_CHANNELS] = {nullptr};
     lv_obj_t* _cellLabels[MAX_CHANNELS] = {nullptr};
-    lv_obj_t* _cellLevelBars[MAX_CHANNELS] = {nullptr};
+    lv_obj_t* _lblEmpty = nullptr;
     
     int  _channelMap[MAX_CHANNELS]; // index -> API channel
+    ChannelData _drawn[MAX_CHANNELS];   // zuletzt gezeichnet: nur Geändertes neu zeichnen
     int  _patchCount = 0;
 };

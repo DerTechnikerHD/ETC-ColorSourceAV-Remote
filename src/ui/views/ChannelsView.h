@@ -46,13 +46,14 @@ private:
 
     lv_obj_t* _cells[MAX_CHANNELS]        = {};
     lv_obj_t* _cellBars[MAX_CHANNELS]     = {};
-    lv_obj_t* _cellColors[MAX_CHANNELS]   = {};
     lv_obj_t* _cellLevelLbl[MAX_CHANNELS] = {};
     lv_obj_t* _cellChanLbl[MAX_CHANNELS]  = {};
     lv_obj_t* _cellNameLbl[MAX_CHANNELS]  = {};
 
     int  _channelMap[MAX_CHANNELS]      = {};
     char _modelNames[MAX_CHANNELS][16]  = {};
+    ChannelData _drawn[MAX_CHANNELS];   // zuletzt gezeichnet: nur Geändertes neu zeichnen
     int  _patchCount = 0;
     int  _gridCols   = 10;
+    int  _cellW = 0, _cellH = 0;
 };

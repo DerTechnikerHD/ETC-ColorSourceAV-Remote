@@ -5,7 +5,7 @@ void Config::begin() {
 
     ssid        = _prefs.getString("ssid",         "");
     wifiPass    = _prefs.getString("wifi_pass",    "");
-    consoleIp   = _prefs.getString("console_ip",   "10.180.0.82");
+    consoleIp   = _prefs.getString("console_ip",   "");
     consolePort = _prefs.getUShort("console_port", 8080);
 
     btnCmd[0] = _prefs.getString("btn1", DEFAULT_BTN1);

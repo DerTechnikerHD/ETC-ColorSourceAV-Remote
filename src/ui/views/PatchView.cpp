@@ -27,21 +27,22 @@ void PatchView::init(lv_obj_t* parent) {
     lv_table_set_col_width(_table, 4,  80);   // Univ.
     lv_table_set_col_width(_table, 5, 130);   // Footprint
 
+    // Standard-Zellen-Style
+    lv_obj_set_style_bg_color(_table, C_SURFACE, LV_PART_ITEMS | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_color(_table, C_TEXT, LV_PART_ITEMS | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(_table, &font_m, LV_PART_ITEMS | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_color(_table, C_BORDER, LV_PART_ITEMS | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(_table, 1, LV_PART_ITEMS | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_ver(_table, 11, LV_PART_ITEMS | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_hor(_table, 8, LV_PART_ITEMS | LV_STATE_DEFAULT);
+
+    // Erst jetzt füllen: Die Zeilenhöhe wird beim Setzen mit den aktuellen Abständen berechnet
     lv_table_set_cell_value(_table, 0, 0, "Kanal");
     lv_table_set_cell_value(_table, 0, 1, "Hersteller");
     lv_table_set_cell_value(_table, 0, 2, "Modell");
     lv_table_set_cell_value(_table, 0, 3, "DMX");
     lv_table_set_cell_value(_table, 0, 4, "Univ.");
-    lv_table_set_cell_value(_table, 0, 5, "Footprint");
-
-    // Standard-Zellen-Style
-    lv_obj_set_style_bg_color(_table, C_SURFACE, LV_PART_ITEMS | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_color(_table, C_TEXT, LV_PART_ITEMS | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(_table, &lv_font_montserrat_14, LV_PART_ITEMS | LV_STATE_DEFAULT);
-    lv_obj_set_style_border_color(_table, C_BORDER, LV_PART_ITEMS | LV_STATE_DEFAULT);
-    lv_obj_set_style_border_width(_table, 1, LV_PART_ITEMS | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_ver(_table, 6, LV_PART_ITEMS | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_hor(_table, 8, LV_PART_ITEMS | LV_STATE_DEFAULT);
+    lv_table_set_cell_value(_table, 0, 5, "Adressen");
 
     // Draw-Callback für Header und selektive Styles
     lv_obj_add_event_cb(_table, [](lv_event_t* e) {
@@ -60,8 +61,7 @@ void PatchView::init(lv_obj_t* parent) {
             }
             if (type == LV_DRAW_TASK_TYPE_LABEL) {
                 lv_draw_label_dsc_t* label = lv_draw_task_get_label_dsc(dt);
-                label->color = C_ACCENT;
-                label->font  = &lv_font_montserrat_12;
+                label->color = C_TEXT_DIM;
             }
         }
     }, LV_EVENT_DRAW_TASK_ADDED, nullptr);
@@ -69,9 +69,9 @@ void PatchView::init(lv_obj_t* parent) {
 }
 
 void PatchView::update(const PatchData& data) {
+    lv_table_set_row_count(_table, data.count + 1);   // auch kürzen, wenn der Patch kleiner wird
     for (int i = 0; i < data.count; i++) {
         int row = i + 1;
-        lv_table_set_row_count(_table, row + 1);
         char ch[8];
         snprintf(ch, sizeof(ch), "%d", data.devices[i].channel + 1);
         lv_table_set_cell_value(_table, row, 0, ch);

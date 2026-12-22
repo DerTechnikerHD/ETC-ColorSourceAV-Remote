@@ -72,7 +72,8 @@ private:
 
     String      _baseUrl;
     ActiveTab   _activeTab = TAB_CHANNELS;
-    bool        _connected = false;
+    volatile bool _connected = false;
+    volatile bool _probe     = false;   // neue Adresse: Ergebnis in jedem Fall melden
     bool        _patchDirty = true;
 
     QueueHandle_t   _cmdQueue  = nullptr;

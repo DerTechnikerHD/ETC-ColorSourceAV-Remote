@@ -9,9 +9,9 @@ static void _pause_cb(lv_event_t*) { ColorSourceAPI::instance().sendCmd("cs/play
 
 // Höhen-Aufteilung (kein pad am Root → volle CONTENT_W / CONTENT_H nutzbar)
 static const int TRANSPORT_H = 72;
-static const int INFO_H      = 28;
-static const int TABLE_Y     = TRANSPORT_H + INFO_H;              // 100
-static const int TABLE_H     = CONTENT_H - TABLE_Y;               // 288
+static const int INFO_H      = 36;
+static const int TABLE_Y     = TRANSPORT_H + INFO_H;              // 108
+static const int TABLE_H     = CONTENT_H - TABLE_Y;               // 252
 
 void CuesView::init(lv_obj_t* parent) {
     _root = lv_obj_create(parent);
@@ -38,56 +38,10 @@ void CuesView::init(lv_obj_t* parent) {
     lv_obj_set_flex_flow(transport, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(transport, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
-    // BACK
-    _btnBack = lv_button_create(transport);
-    lv_obj_set_flex_grow(_btnBack, 1);
-    lv_obj_set_height(_btnBack, 58);
-    lv_obj_set_style_bg_color(_btnBack, C_SURFACE2, 0);
-    lv_obj_set_style_border_color(_btnBack, C_BORDER_HL, 0);
-    lv_obj_set_style_border_width(_btnBack, 1, 0);
-    lv_obj_set_style_radius(_btnBack, 2, 0);
-    lv_obj_add_event_cb(_btnBack, _back_cb, LV_EVENT_CLICKED, nullptr);
-    {
-        lv_obj_t* lbl = lv_label_create(_btnBack);
-        lv_label_set_text(lbl, LV_SYMBOL_PREV "  BACK");
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
-        lv_obj_set_style_text_color(lbl, C_TEXT_DIM, 0);
-        lv_obj_center(lbl);
-    }
-
-    // GO
-    _btnGo = lv_button_create(transport);
-    lv_obj_set_flex_grow(_btnGo, 2);
-    lv_obj_set_height(_btnGo, 64);
-    lv_obj_set_style_bg_color(_btnGo, C_GREEN_DIM, 0);
-    lv_obj_set_style_border_color(_btnGo, C_GREEN, 0);
-    lv_obj_set_style_border_width(_btnGo, 2, 0);
-    lv_obj_set_style_radius(_btnGo, 2, 0);
-    lv_obj_add_event_cb(_btnGo, _go_cb, LV_EVENT_CLICKED, nullptr);
-    {
-        lv_obj_t* lbl = lv_label_create(_btnGo);
-        lv_label_set_text(lbl, LV_SYMBOL_PLAY "  GO");
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_20, 0);
-        lv_obj_set_style_text_color(lbl, C_GREEN, 0);
-        lv_obj_center(lbl);
-    }
-
-    // PAUSE
-    _btnPause = lv_button_create(transport);
-    lv_obj_set_flex_grow(_btnPause, 1);
-    lv_obj_set_height(_btnPause, 58);
-    lv_obj_set_style_bg_color(_btnPause, C_SURFACE2, 0);
-    lv_obj_set_style_border_color(_btnPause, C_BORDER_HL, 0);
-    lv_obj_set_style_border_width(_btnPause, 1, 0);
-    lv_obj_set_style_radius(_btnPause, 2, 0);
-    lv_obj_add_event_cb(_btnPause, _pause_cb, LV_EVENT_CLICKED, nullptr);
-    {
-        lv_obj_t* lbl = lv_label_create(_btnPause);
-        lv_label_set_text(lbl, LV_SYMBOL_PAUSE "  PAUSE");
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
-        lv_obj_set_style_text_color(lbl, C_TEXT_DIM, 0);
-        lv_obj_center(lbl);
-    }
+    _btnBack  = ui_button(transport, LV_SYMBOL_PREV "  Zurück", 200, 60, _back_cb);
+    _btnGo    = ui_button(transport, LV_SYMBOL_PLAY "  GO",     372, 60, _go_cb, nullptr, BTN_GO);
+    _btnPause = ui_button(transport, LV_SYMBOL_PAUSE "  Pause", 200, 60, _pause_cb);
+    lv_obj_set_style_text_font(lv_obj_get_child(_btnGo, 0), &font_xl, 0);
 
     // ── Info-Leiste (volle Breite) ────────────────────────────────
     lv_obj_t* info = lv_obj_create(_root);
@@ -108,12 +62,12 @@ void CuesView::init(lv_obj_t* parent) {
     _lblActive = lv_label_create(info);
     lv_label_set_text(_lblActive, "Aktiv: --");
     lv_obj_set_style_text_color(_lblActive, C_ACCENT, 0);
-    lv_obj_set_style_text_font(_lblActive, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(_lblActive, &font_m, 0);
 
     _lblNext = lv_label_create(info);
-    lv_label_set_text(_lblNext, "Weiter: --");
+    lv_label_set_text(_lblNext, "Nächster: --");
     lv_obj_set_style_text_color(_lblNext, C_TEXT_DIM, 0);
-    lv_obj_set_style_text_font(_lblNext, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(_lblNext, &font_m, 0);
 
     // ── Cue-Tabelle (volle Breite, Spalten = CONTENT_W) ──────────
     // Spaltenbreiten: 75 + 425 + 90 + 90 + 120 = 800
@@ -138,15 +92,15 @@ void CuesView::init(lv_obj_t* parent) {
     lv_table_set_cell_value(_table, 0, 1, "Name");
     lv_table_set_cell_value(_table, 0, 2, "Ein");
     lv_table_set_cell_value(_table, 0, 3, "Aus");
-    lv_table_set_cell_value(_table, 0, 4, "Folgezeit");
+    lv_table_set_cell_value(_table, 0, 4, "Folge");
 
     // Standard-Zellen-Style (LV_PART_ITEMS)
     lv_obj_set_style_bg_color(_table, C_SURFACE, LV_PART_ITEMS | LV_STATE_DEFAULT);
     lv_obj_set_style_text_color(_table, C_TEXT, LV_PART_ITEMS | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(_table, &lv_font_montserrat_14, LV_PART_ITEMS | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(_table, &font_m, LV_PART_ITEMS | LV_STATE_DEFAULT);
     lv_obj_set_style_border_color(_table, C_BORDER, LV_PART_ITEMS | LV_STATE_DEFAULT);
     lv_obj_set_style_border_width(_table, 1, LV_PART_ITEMS | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_ver(_table, 6, LV_PART_ITEMS | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_ver(_table, 11, LV_PART_ITEMS | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_hor(_table, 8, LV_PART_ITEMS | LV_STATE_DEFAULT);
 
     // Draw-Callback: aktive Zeile hervorheben
@@ -169,8 +123,7 @@ void CuesView::init(lv_obj_t* parent) {
             }
             if (type == LV_DRAW_TASK_TYPE_LABEL) {
                 lv_draw_label_dsc_t* label = lv_draw_task_get_label_dsc(dt);
-                label->color = C_ACCENT;
-                label->font  = &lv_font_montserrat_12;
+                label->color = C_TEXT_DIM;
             }
         } else {
             // Datenzeilen
@@ -193,10 +146,6 @@ void CuesView::init(lv_obj_t* parent) {
 }
 
 void CuesView::update(const CueListData& data, const StatusData& status) {
-    // Info-Leiste
-    lv_label_set_text_fmt(_lblActive, "Aktiv: %s",  status.activeCue[0] ? status.activeCue : "--");
-    lv_label_set_text_fmt(_lblNext,   "Weiter: %s", status.pendingCue[0] ? status.pendingCue : "--");
-
     // Cue-Tabelle (Zeile 0 = Header, Daten ab Zeile 1)
     lv_table_set_row_count(_table, data.count + 1);
     for (int i = 0; i < data.count; i++) {
@@ -206,10 +155,24 @@ void CuesView::update(const CueListData& data, const StatusData& status) {
         lv_table_set_cell_value(_table, row, 2, data.steps[i].inTime);
         lv_table_set_cell_value(_table, row, 3, data.steps[i].outTime);
         lv_table_set_cell_value(_table, row, 4, data.steps[i].followTime);
-
-        bool isActive = status.activeCue[0] && (strcmp(data.steps[i].cue, status.activeCue) == 0);
-        for (int c = 0; c < 5; c++) {
-            lv_table_set_cell_user_data(_table, row, c, (void*)(intptr_t)isActive);
-        }
     }
+    updateStatus(status);
+}
+
+void CuesView::updateStatus(const StatusData& status) {
+    lv_label_set_text_fmt(_lblActive, "Aktiv: %s",  status.activeCue[0] ? status.activeCue : "--");
+    lv_label_set_text_fmt(_lblNext,   "Nächster: %s", status.pendingCue[0] ? status.pendingCue : "--");
+
+    // Aktive Zeile markieren, die Tabelle selbst bleibt unangetastet
+    bool changed = false;
+    uint32_t rows = lv_table_get_row_count(_table);
+    for (uint32_t row = 1; row < rows; row++) {
+        bool isActive = status.activeCue[0] &&
+            strcmp(lv_table_get_cell_value(_table, row, 0), status.activeCue) == 0;
+        if ((lv_table_get_cell_user_data(_table, row, 0) != nullptr) == isActive) continue;
+        for (int c = 0; c < 5; c++)
+            lv_table_set_cell_user_data(_table, row, c, (void*)(intptr_t)isActive);
+        changed = true;
+    }
+    if (changed) lv_obj_invalidate(_table);
 }

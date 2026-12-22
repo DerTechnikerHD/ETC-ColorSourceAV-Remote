@@ -2,41 +2,43 @@
 #include <lvgl.h>
 
 // ═══════════════════════════════════════════════════════════════
-//  Theme.h  –  Cyber / Tech Design
-//  Neon-Cyan auf Schwarz, eckige Kanten, HUD-Ästhetik
+//  Theme.h  –  Bedienoberfläche für den dunklen Saal
+//
+//  Neutrales Pultgrau, damit die Farben der Scheinwerfer wirken.
+//  Bernstein heißt immer "ausgewählt / aktiv", Grün heißt GO,
+//  Rot heißt Blackout oder Fehler. Sonst keine Farbe.
 // ═══════════════════════════════════════════════════════════════
 
 // ── Farb-Palette ─────────────────────────────────────────────
-#define C_BG         lv_color_hex(0x050A0F)   // Fast-Schwarz (leicht blau)
-#define C_SURFACE    lv_color_hex(0x0B1520)   // Panel-Hintergrund (dunkel-blau)
-#define C_SURFACE2   lv_color_hex(0x101E2C)   // Etwas heller
-#define C_BORDER     lv_color_hex(0x1A2E42)   // Stahl-Blau
-#define C_BORDER_HL  lv_color_hex(0x2A4A64)   // Hervorgehobener Rand
-#define C_ACCENT     lv_color_hex(0x00D4FF)   // Neon-Cyan  (Hauptakzent)
-#define C_ACCENT_DIM lv_color_hex(0x005577)   // Gedimmter Cyan (für Füllflächen)
-#define C_HIGHLIGHT  lv_color_hex(0x001C2E)   // Ausgewählt – dunkles Cyan-Blau
-#define C_GREEN      lv_color_hex(0x00FF88)   // Neon-Grün  (GO / Verbunden)
-#define C_GREEN_DIM  lv_color_hex(0x00593A)   // Gedimmtes Neon-Grün
-#define C_RED        lv_color_hex(0xFF0044)   // Neon-Rot   (Blackout / Fehler)
-#define C_RED_DIM    lv_color_hex(0x660022)   // Gedimmtes Neon-Rot
-#define C_ORANGE     lv_color_hex(0xFF8C00)   // Neon-Orange (Audio)
-#define C_PURPLE     lv_color_hex(0xAA00FF)   // Neon-Lila  (Video)
-#define C_CYAN       lv_color_hex(0x00BBFF)   // Helles Cyan (Info)
-#define C_TEXT       lv_color_hex(0xC8E0FF)   // Kühles Weiß (blaustichig)
-#define C_TEXT_DIM   lv_color_hex(0x4A6E8A)   // Gedimmter Text
-#define C_MUTED      lv_color_hex(0x1E3348)   // Sehr gedimmt
-#define C_INACTIVE   lv_color_hex(0x070D14)   // Inaktiv-Hintergrund
+#define C_BG         lv_color_hex(0x15171B)   // Gehäuse
+#define C_SURFACE    lv_color_hex(0x20242A)   // Fläche
+#define C_SURFACE2   lv_color_hex(0x2F343C)   // Taste
+#define C_BORDER     lv_color_hex(0x363C45)
+#define C_BORDER_HL  lv_color_hex(0x4C5460)
+#define C_ACCENT     lv_color_hex(0xFFB21A)   // Bernstein: ausgewählt / aktiv
+#define C_HIGHLIGHT  lv_color_hex(0x43330F)   // Bernstein gedimmt (Flächen)
+#define C_ON_ACCENT  lv_color_hex(0x1A1203)   // Text auf Bernstein
+#define C_GREEN      lv_color_hex(0x46CF78)
+#define C_GREEN_DIM  lv_color_hex(0x1B6B3A)   // GO-Taste
+#define C_RED        lv_color_hex(0xF25546)
+#define C_RED_DIM    lv_color_hex(0x5E211C)
+#define C_TUNGSTEN   lv_color_hex(0xFFE2B0)   // Kanal ohne Farbinfo: Glühlampenweiß
+#define C_TEXT       lv_color_hex(0xF1F2F4)
+#define C_TEXT_DIM   lv_color_hex(0xAAB1BC)
+#define C_MUTED      lv_color_hex(0x757D89)
+
+// ── Schriften (Montserrat + Umlaute, gesetzt in theme_init) ──
+extern lv_font_t font_s;    // 14 px  Nebeninfo
+extern lv_font_t font_m;    // 16 px  Standard
+extern lv_font_t font_l;    // 20 px  Überschrift, Icons
+extern lv_font_t font_xl;   // 24 px  Navigation, GO
 
 // ── Layout-Konstanten ────────────────────────────────────────
-#define TOPBAR_H     48
-#define TABBAR_H     44
-#define CONTENT_H    (480 - TOPBAR_H - TABBAR_H)   // 388px
+#define TOPBAR_H     56
+#define TABBAR_H     64                            // unten, 6 Tasten mit Icon
+#define CONTENT_H    (480 - TOPBAR_H - TABBAR_H)   // 360px
 #define CONTENT_W    800
-
-// ── Channel-Grid (dynamisch in ChannelsView) ─────────────────
-#define CH_GAP        3
-#define CH_SIDE_W   148
-#define CH_GRID_W   (CONTENT_W - CH_SIDE_W - CH_GAP)
+#define TOUCH_H      48                            // Mindesthöhe jeder Schaltfläche
 
 // ── LVGL 9 Kompatibilitäts-Helfer ────────────────────────────
 static inline void lv_obj_set_hidden(lv_obj_t* obj, bool hidden) {
@@ -45,13 +47,15 @@ static inline void lv_obj_set_hidden(lv_obj_t* obj, bool hidden) {
 }
 
 // ── Funktionen ───────────────────────────────────────────────
-void theme_init();
-lv_style_t* style_btn();
-lv_style_t* style_btn_accent();       // Primärer Akzent-Button
-lv_style_t* style_btn_active();       // Toggle-Button aktiv (rot)
+void theme_init(lv_display_t* disp);
 lv_style_t* style_surface();
-lv_style_t* style_surface_accent();   // Panel mit Cyan-Rand
-lv_style_t* style_topbar();
-lv_style_t* style_tabbar();
 lv_style_t* style_label_heading();
-lv_style_t* style_label_muted();
+
+// Container ohne Rand, Innenabstand, Rundung und Scrollen
+lv_obj_t* ui_box(lv_obj_t* parent, int x, int y, int w, int h, lv_color_t bg);
+lv_obj_t* ui_label(lv_obj_t* parent, const char* text, const lv_font_t* font, lv_color_t color);
+
+enum UiButtonKind { BTN_NORMAL, BTN_PRIMARY, BTN_GO };
+// Taste mit zentriertem Text. Text-Label = lv_obj_get_child(btn, 0)
+lv_obj_t* ui_button(lv_obj_t* parent, const char* text, int w, int h,
+                    lv_event_cb_t cb, void* user_data = nullptr, UiButtonKind kind = BTN_NORMAL);

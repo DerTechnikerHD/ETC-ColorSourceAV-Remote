@@ -15,7 +15,7 @@
 // ── Display: Auflösung & Takt ─────────────────────────────────
 #define LCD_H_RES       800
 #define LCD_V_RES       480
-#define LCD_CLK_HZ      (16 * 1000 * 1000)   // 16 MHz laut Hersteller-Demo
+#define LCD_CLK_HZ      (16 * 1000 * 1000)   // NICHT auf 12 MHz senken: Panel zeigte dann sein Farb-Testbild statt der UI
 
 // ── Display: RGB-Parallel-Interface ──────────────────────────
 #define PIN_LCD_DE      40

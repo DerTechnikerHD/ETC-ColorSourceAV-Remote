@@ -12,28 +12,48 @@
 #include "ui/views/PlaybacksView.h"
 #include "ui/views/CuesView.h"
 #include "ui/views/PatchView.h"
+#include "ui/views/SettingsView.h"
 #include "network/WiFiSetup.h"
+#ifdef UI_DEBUG
+#include "debug/UiDebug.h"
+#endif
 
 // ── Statische Puffer für letzten Status (thread-sicher über Kopie) ──
 static StatusData   g_lastStatus{};
-static CueListData  g_lastCueList{};
+// 18 KB im PSRAM. Erst beim ersten Aufruf anlegen: globale Variablen werden
+// initialisiert, bevor das PSRAM bereit ist.
+static CueListData& lastCueList() {
+    static CueListData& d = *(CueListData*)ps_calloc(1, sizeof(CueListData));
+    return d;
+}
 
 // ── API-Callbacks (werden aus Core-0-Task aufgerufen) ─────────
 // ACHTUNG: LVGL-Objekte dürfen hier NICHT direkt angefasst werden
-// → Daten kopieren, UI-Update via lv_async_call
+// → Daten kopieren, UI-Update via ui_post
+
+static volatile bool g_forceStatus = false;   // nach Verbindungsabbruch
 
 static void onStatus(const StatusData& s) {
+    static bool first = true;
+    if (!first && !g_forceStatus && memcmp(&g_lastStatus, &s, sizeof(s)) == 0) return;  // unverändert → nicht neu zeichnen
+    first = false;
+    g_forceStatus = false;
     g_lastStatus = s;
-    lv_async_call([](void*) {
+    ui_post([](void*) {
         MainLayout::instance().updateStatus(g_lastStatus);
-        CuesView::instance().update({}, g_lastStatus);  // Status-Teil updaten
+        CuesView::instance().updateStatus(g_lastStatus);
     }, nullptr);
 }
 
+// Nach einem Patch-Update sind die Zellen neu → Kanaldaten einmal erzwingen
+static volatile bool g_forceChannels = true;
+
 static void onChannels(const ChannelsData& d) {
     static ChannelsData buf;
+    if (!g_forceChannels && memcmp(&buf, &d, sizeof(d)) == 0) return;
+    g_forceChannels = false;
     buf = d;
-    lv_async_call([](void*) {
+    ui_post([](void*) {
         ChannelsView::instance().update(buf);
         StageView::instance().update(buf);
     }, nullptr);
@@ -42,31 +62,37 @@ static void onChannels(const ChannelsData& d) {
 static void onPlaybacks(const PlaybacksData& d) {
     static PlaybacksData buf;
     buf = d;
-    lv_async_call([](void*) {
+    ui_post([](void*) {
         PlaybacksView::instance().update(buf);
     }, nullptr);
 }
 
 static void onCueList(const CueListData& d) {
-    g_lastCueList = d;
-    lv_async_call([](void*) {
-        CuesView::instance().update(g_lastCueList, g_lastStatus);
+    static bool first = true;
+    if (!first && memcmp(&lastCueList(), &d, sizeof(d)) == 0) return;
+    first = false;
+    lastCueList() = d;
+    ui_post([](void*) {
+        CuesView::instance().update(lastCueList(), g_lastStatus);
     }, nullptr);
 }
 
 static void onPatch(const PatchData& d) {
-    static PatchData buf;
+    static PatchData& buf = *(PatchData*)ps_calloc(1, sizeof(PatchData));   // 9 KB
     buf = d;
-    lv_async_call([](void*) {
+    ui_post([](void*) {
         ChannelsView::instance().updatePatch(buf);
         PatchView::instance().update(buf);
         StageView::instance().updatePatch(buf);
+        g_forceChannels = true;
     }, nullptr);
 }
 
 static void onConnection(bool connected) {
-    lv_async_call([](void* p) {
+    g_forceStatus = true;
+    ui_post([](void* p) {
         MainLayout::instance().setConnectionState((bool)(intptr_t)p);
+        SettingsView::instance().setConnectionState((bool)(intptr_t)p);
         if ((bool)(intptr_t)p) {
             ColorSourceAPI::instance().requestPatchRefresh();
         }
@@ -103,8 +129,10 @@ static void onFaderLevel(int level) {
     ActiveTab tab = MainLayout::instance().activeTab();
     if (tab == TAB_PLAYBACKS) {
         // Physischer Fader → ausgewählter Playback-Fader
-        int selIdx = PlaybacksView::instance().selectedFader();
-        PlaybacksView::instance().setFaderLevel(selIdx, level);
+        ui_post([](void* p) {
+            PlaybacksView& v = PlaybacksView::instance();
+            v.setFaderLevel(v.selectedFader(), (int)(intptr_t)p);
+        }, (void*)(intptr_t)level);
         // Konsole hat keinen direkten Fader-Set-Befehl per HTTP
         // → Level kann nicht direkt zur Konsole gesendet werden (API-Einschränkung)
     } else if (tab == TAB_CHANNELS) {
@@ -126,7 +154,7 @@ static void onButtonPress(int idx) {
 static void onButtonLongPress(int idx) {
     // Long-Press auf Button 4 (idx=3) → Einstellungen öffnen
     if (idx == 3) {
-        lv_async_call([](void*) {
+        ui_post([](void*) {
             MainLayout::instance().switchTab(TAB_SETTINGS);
         }, nullptr);
     }
@@ -137,6 +165,10 @@ static void onButtonLongPress(int idx) {
 // ═══════════════════════════════════════════════════════════════
 
 void setup() {
+    // Große und kleine Puffer ins PSRAM: LVGL, JSON und HTTP belegten sonst fast
+    // das ganze interne RAM, das WLAN und DMA brauchen
+    heap_caps_malloc_extmem_enable(16);
+
     Serial.begin(115200);
     Serial.println("\n=== TIF ETC Controller ===");
 
@@ -190,7 +222,7 @@ void setup() {
 
     // WiFi-Setup anzeigen wenn nötig
     if (Config::instance().needsWifiSetup()) {
-        lv_async_call([](void*) {
+        ui_post([](void*) {
             MainLayout::instance().switchTab(TAB_WIFI);
         }, nullptr);
     }
@@ -203,6 +235,11 @@ void setup() {
 // ═══════════════════════════════════════════════════════════════
 
 void loop() {
+#ifdef UI_DEBUG
+    ui_debug_poll();
+    delay(20);
+    return;
+#endif
     WiFiSetup::instance().reconnectIfNeeded();
     delay(5000);
 }

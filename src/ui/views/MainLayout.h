@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 //  MainLayout.h  –  Persistentes Grundlayout:
 //    Top-Bar (Show-Name, Toggle-Buttons)
-//    Tab-Bar  (Kanäle / Playbacks / Cues / Patch / Einstellungen)
+//    Navigation unten (Icon + Text)
 //    Content-Area (wird von den Views befüllt)
 // ═══════════════════════════════════════════════════════════════
 
@@ -41,7 +41,6 @@ private:
     lv_obj_t* _btnAudio     = nullptr;
     lv_obj_t* _btnVideo     = nullptr;
     lv_obj_t* _btnMedia     = nullptr;
-    lv_obj_t* _btnSettings  = nullptr;
     lv_obj_t* _tabBtns[7]   = {};
 
     ActiveTab _activeTab = TAB_CHANNELS;

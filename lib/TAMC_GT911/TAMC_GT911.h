@@ -163,6 +163,7 @@ class TAMC_GT911 {
     bool isTouched = false;
     // uint8_t gesture = NO_GESTURE;
     TP_Point points[5];
+    uint32_t lastReport = 0;
 
   private:
     void calculateChecksum();

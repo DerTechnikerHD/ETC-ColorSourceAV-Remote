@@ -15,6 +15,15 @@ Display: 800×480 TFT (ESP32-8048S043 / Guition), LVGL 9.x UI.
 ~/.local/bin/pio device monitor --baud 115200 # Serial Monitor
 ```
 
+**UI testen ohne Konsole:** Die Umgebung `debug` liefert Demo-Daten und Screenshots über USB:
+
+```bash
+~/.local/bin/pio run -e debug --target upload
+PYTHONPATH=$(ls -d ~/.platformio/penv/lib/python3*/site-packages) python3 tools/ui_shot.py /tmp/shots t0 t2:w1 t5:p1
+```
+
+Serielle Befehle (`src/debug/UiDebug.h`): `t0–6` Tab, `p0–3` Einstellungsseite, `cXXXYYY` Tippen, `hXXXYYY` 6 s Schnelltippen, `o` Konsole weg/da, `u` Displaymesswerte, `s` Screenshot. Danach wieder die normale Firmware flashen.
+
 **Wichtig:** Monitor und Upload teilen sich `/dev/ttyUSB0`. Immer erst Monitor mit Ctrl+C schließen, dann flashen.
 
 ## Architektur
@@ -27,7 +36,7 @@ Display: 800×480 TFT (ESP32-8048S043 / Guition), LVGL 9.x UI.
 | `APITask` | 0 | 3 | HTTP-Polling (150ms aktive View, 300ms Status), Command-Queue |
 | `HWInputTask` | 0 | 4 | Encoder, Fader-ADC, Button-Debounce |
 
-**LVGL-Regel:** Alle LVGL-Objekte dürfen **nur aus UITask (Core 1)** angefasst werden. API-Callbacks und HWInput-Callbacks laufen auf Core 0 und müssen `lv_async_call()` verwenden.
+**LVGL-Regel:** Alle LVGL-Objekte dürfen **nur aus UITask (Core 1)** angefasst werden. API-Callbacks und HWInput-Callbacks laufen auf Core 0 und müssen `ui_post()` (`UIManager.h`) verwenden. `lv_async_call()` ist ohne LVGL-Lock **nicht threadsicher**.
 
 ### Daten-Flow (Core 0 → Core 1)
 
@@ -35,12 +44,29 @@ Display: 800×480 TFT (ESP32-8048S043 / Guition), LVGL 9.x UI.
 ColorSourceAPI (Core 0)
   → ruft Callback in main.cpp auf (z.B. onChannels)
   → Daten in statischen Puffer kopieren
-  → lv_async_call([](void*){ View::instance().update(buf); }, nullptr)
+  → ui_post([](void*){ View::instance().update(buf); }, nullptr)
       → UITask führt Lambda beim nächsten lv_timer_handler() aus
           → View aktualisiert LVGL-Objekte
 ```
 
-Alle Callbacks in `main.cpp` folgen diesem Muster. Kein direktes LVGL-Schreiben außerhalb von `lv_async_call`.
+Alle Callbacks in `main.cpp` folgen diesem Muster. Kein direktes LVGL-Schreiben außerhalb von `ui_post`.
+
+### Display-Ausgabe (kein Flackern, kein Zittern)
+
+- **Umschalten statt Übermalen:** `_lvgl_flush_cb()` sammelt die LVGL-Streifen in einem unsichtbaren zweiten Bildspeicher (PSRAM). Erst das fertige Bild wird zwischen zwei Bildern umgeschaltet, danach werden die geänderten Zeilen in den anderen Speicher kopiert.
+- **Vorratspuffer (`src/ui/BounceBuffer.cpp`):** Das Display liest aus zwei Puffern im internen RAM (je 16 Zeilen), die per DMA aus dem PSRAM nachgefüllt werden. Direkt aus dem PSRAM gelesen fehlten zeitweise Daten, und das Bild sprang. Prüfen mit `u` im Debug-Build: „mit Datenluecke“ und „zu langsam“ müssen 0 sein.
+- **Nach dem Kopieren zurückschreiben:** Das Display liest am CPU-Cache vorbei. Jede Änderung an einem Bildspeicher braucht `_write_back_dirty()`, auch die zurückkopierten Zeilen, sonst erscheint unten kurz alter Inhalt. Prüfen: `r600450`, 6 s warten, `v`.
+- `lv_table`: Zellen erst nach den Styles füllen, sonst stimmt die Zeilenhöhe erst nach der ersten Berührung.
+- Views zeichnen nur, was sich geändert hat (`_drawn`, `_setText`). Alles neu zu setzen macht den Seitenwechsel sekundenlang zäh.
+- Große Puffer gehören ins PSRAM, aber **nicht** in globalen Initialisierern anlegen: `ps_calloc` liefert dort noch `nullptr`.
+
+### Konsolensuche
+
+`ConsoleDiscovery` durchsucht das eigene /24-Netz auf dem Konsolen-Port und prüft `/cs/get/status`. `SettingsView` startet sie auf Knopfdruck und selbstständig, wenn die Konsole 10 s fehlt (höchstens jede Minute). Automatisch verbunden wird nur bei genau einem Treffer.
+
+### Gestaltung
+
+Farben, Schriften (`font_s/m/l/xl`, mit Umlauten aus `fonts_umlaut.c`) und Hilfsfunktionen (`ui_box`, `ui_label`, `ui_button`) stehen in `Theme.h`. Bernstein = ausgewählt/aktiv, Grün = GO, Rot = Blackout/Fehler. Schaltflächen mindestens `TOUCH_H` (48 px) hoch. Neue Sonderzeichen: `tools/gen_umlaut_fonts.py`.
 
 ### API-Polling
 
@@ -69,7 +95,7 @@ display_x = raw_x * LCD_H_RES / _gt_xmax;
 display_y = raw_y * LCD_V_RES / _gt_ymax;
 ```
 
-**Multi-Click:** GT911 meldet ~75 Hz, wir pollen alle 5ms → `isTouched` wechselt schnell zwischen `true`/`false` → viele CLICKED-Events pro Tap. Workaround: 250ms-Debounce im jeweiligen Event-Callback. Bereits in `_tab_cb` (MainLayout.cpp) implementiert.
+**Multi-Click:** GT911 meldet ~75 Hz, wir pollen alle 5ms. Die Original-Library meldete dazwischen „losgelassen“ (viele CLICKED-Events, Taste flackert beim Halten). In der lokalen Kopie behoben: `read()` behält den letzten Stand, bis der Chip neue Daten hat. Zusätzlich 250ms-Debounce im jeweiligen Event-Callback. Bereits in `_tab_cb` (MainLayout.cpp) implementiert.
 
 **I2C-Recovery:** `_i2c_bus_recover()` (9× SCL-Toggle) muss **vor** `_ts.begin()` aufgerufen werden — I2C-Bus kann nach Power-On klemmen.
 
@@ -86,6 +112,9 @@ display_y = raw_y * LCD_V_RES / _gt_ymax;
 - `lv_indev_set_display(indev, disp)` ist in v9 Pflicht.
 
 - LVGL-Render-Buffer: max. **2 × 16 KB** im internen SRAM (`MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA`). Größere Werte → `heap_caps_malloc` schlägt still fehl → schwarzer Bildschirm.
+
+- `LCD_CLK_HZ` bleibt bei 16 MHz. Mit 12 MHz zeigte das Panel sein eingebautes Farb-Testbild.
+- **Display stört WLAN:** Die LCD-Leitungen laufen auf `GPIO_DRIVE_CAP_0` (`_initDisplay()`). Mit der Standardstärke gab es bis zu 90 % Paketverlust trotz −49 dBm.
 
 - Scroll-Limit auf **70px** setzen — höher als die ~50px X-Koordinaten-Quantisierung dieses Boards.
 

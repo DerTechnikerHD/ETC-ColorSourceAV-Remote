@@ -3,6 +3,10 @@
 
 void WiFiSetup::begin() {
     WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);   // Netzbetrieb: kurze Reaktionszeit ist wichtiger als Strom
+    // Bei mehreren Zugangspunkten den stärksten nehmen, nicht den ersten
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+    WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
     WiFi.setAutoReconnect(true);
 
     if (!Config::instance().needsWifiSetup()) {

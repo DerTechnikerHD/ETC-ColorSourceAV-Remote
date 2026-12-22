@@ -9,59 +9,41 @@
 #include "SettingsView.h"
 #include "WiFiSetupView.h"
 
-static const char* TAB_LABELS[] = {
-    "GRID", "STAGE", "PLAYBACKS", "CUES", "PATCH"
+// Reihenfolge = ActiveTab (TAB_CHANNELS … TAB_SETTINGS)
+static const int NAV_COUNT = 6;
+static const struct { const char* icon; const char* label; } NAV[NAV_COUNT] = {
+    { LV_SYMBOL_KEYBOARD, "Kanäle"        },
+    { LV_SYMBOL_IMAGE,    "Bühne"         },
+    { LV_SYMBOL_PLAY,     "Playbacks"     },
+    { LV_SYMBOL_LIST,     "Cues"          },
+    { LV_SYMBOL_SHUFFLE,  "Patch"         },
+    { LV_SYMBOL_SETTINGS, "Einstellungen" },
 };
 
 static void _tab_cb(lv_event_t* e) {
     static uint32_t lastSwitch = 0;
     if (millis() - lastSwitch < 250) return;  // Multi-Click-Schutz
     lastSwitch = millis();
-    int idx = (int)(intptr_t)lv_event_get_user_data(e);
-    MainLayout::instance().switchTab((ActiveTab)idx);
+    MainLayout::instance().switchTab((ActiveTab)(intptr_t)lv_event_get_user_data(e));
 }
 
-static void _blackout_cb(lv_event_t*) { ColorSourceAPI::instance().sendCmd("cs/key/blackout");   }
-static void _audio_cb(lv_event_t*)    { ColorSourceAPI::instance().sendCmd("cs/key/audiomute");   }
-static void _video_cb(lv_event_t*)    { ColorSourceAPI::instance().sendCmd("cs/key/videooff");    }
-static void _media_cb(lv_event_t*)    { ColorSourceAPI::instance().sendCmd("cs/key/mediapause");  }
-static void _settings_cb(lv_event_t*) { MainLayout::instance().switchTab(TAB_SETTINGS);           }
+// Umschalter: ein doppelt gemeldeter Tap würde sich selbst aufheben
+static void _key_cb(lv_event_t* e) {
+    static uint32_t last = 0;
+    if (millis() - last < 250) return;
+    last = millis();
+    ColorSourceAPI::instance().sendCmd((const char*)lv_event_get_user_data(e));
+}
 
 void MainLayout::build() {
     lv_obj_t* screen = lv_screen_active();
     lv_obj_set_style_bg_color(screen, C_BG, 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
 
-    // ── Top-Bar (48px, Cyan-Unterlinie) ──────────────────────
-    lv_obj_t* topbar = lv_obj_create(screen);
-    lv_obj_set_size(topbar, CONTENT_W, TOPBAR_H);
-    lv_obj_set_pos(topbar, 0, 0);
-    lv_obj_add_style(topbar, style_topbar(), 0);
-    lv_obj_set_layout(topbar, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(topbar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(topbar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_gap(topbar, 6, 0);
-    _buildTopBar(topbar);
-
-    // ── Tab-Bar (44px) ────────────────────────────────────────
-    lv_obj_t* tabbar = lv_obj_create(screen);
-    lv_obj_set_size(tabbar, CONTENT_W, TABBAR_H);
-    lv_obj_set_pos(tabbar, 0, TOPBAR_H);
-    lv_obj_add_style(tabbar, style_tabbar(), 0);
-    lv_obj_set_layout(tabbar, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(tabbar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_gap(tabbar, 0, 0);
-    lv_obj_set_style_pad_all(tabbar, 0, 0);
-    _buildTabBar(tabbar);
-
-    // ── Content (388px) ──────────────────────────────────────
-    _content = lv_obj_create(screen);
-    lv_obj_set_size(_content, CONTENT_W, CONTENT_H);
-    lv_obj_set_pos(_content, 0, TOPBAR_H + TABBAR_H);
-    lv_obj_set_style_bg_color(_content, C_BG, 0);
-    lv_obj_set_style_border_width(_content, 0, 0);
-    lv_obj_set_style_pad_all(_content, 0, 0);
-    lv_obj_set_style_radius(_content, 0, 0);
+    _buildTopBar(ui_box(screen, 0, 0, CONTENT_W, TOPBAR_H, C_SURFACE));
+    _content = ui_box(screen, 0, TOPBAR_H, CONTENT_W, CONTENT_H, C_BG);
+    _buildTabBar(ui_box(screen, 0, TOPBAR_H + CONTENT_H, CONTENT_W, TABBAR_H, C_SURFACE));
 
     ChannelsView::instance().init(_content);
     StageView::instance().init(_content);
@@ -75,115 +57,58 @@ void MainLayout::build() {
 }
 
 void MainLayout::_buildTopBar(lv_obj_t* parent) {
-    // Show-Name (Cyan, Uppercase)
-    _lblShow = lv_label_create(parent);
-    lv_label_set_text(_lblShow, "SHOW: --");
-    lv_obj_set_style_text_color(_lblShow, C_ACCENT, 0);
-    lv_obj_set_style_text_font(_lblShow, &lv_font_montserrat_16, 0);
+    lv_obj_set_layout(parent, LV_LAYOUT_FLEX);
+    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(parent, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_left(parent, 14, 0);
+    lv_obj_set_style_pad_right(parent, 4, 0);
+    lv_obj_set_style_pad_gap(parent, 6, 0);
+
+    _lblConn = ui_label(parent, LV_SYMBOL_WARNING, &font_l, C_RED);
+    _lblShow = ui_label(parent, "Keine Konsole", &font_l, C_TEXT);
     lv_obj_set_flex_grow(_lblShow, 1);
+    lv_label_set_long_mode(_lblShow, LV_LABEL_LONG_DOT);
+    lv_obj_set_height(_lblShow, 24);
 
-    // ── Toggle-Buttons (eckig, 36px, 14px Font) ──────────────
-    auto makeToggleBtn = [&](const char* txt, lv_event_cb_t cb) -> lv_obj_t* {
-        lv_obj_t* btn = lv_button_create(parent);
-        lv_obj_set_size(btn, LV_SIZE_CONTENT, 34);
-        lv_obj_set_style_bg_color(btn, C_SURFACE2, 0);
-        lv_obj_set_style_border_color(btn, C_BORDER_HL, 0);
-        lv_obj_set_style_border_width(btn, 1, 0);
-        lv_obj_set_style_radius(btn, 2, 0);
-        lv_obj_set_style_pad_hor(btn, 10, 0);
-        lv_obj_set_style_pad_ver(btn, 0, 0);
-        lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, nullptr);
-        lv_obj_t* lbl = lv_label_create(btn);
-        lv_label_set_text(lbl, txt);
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
-        lv_obj_set_style_text_color(lbl, C_TEXT_DIM, 0);
-        lv_obj_center(lbl);
-        return btn;
-    };
-
-    // BLACKOUT – immer rot-gedimmt als Warnung
-    _btnBlackout = lv_button_create(parent);
-    lv_obj_set_size(_btnBlackout, LV_SIZE_CONTENT, 34);
+    _btnAudio    = ui_button(parent, "Ton aus",   LV_SIZE_CONTENT, TOUCH_H, _key_cb, (void*)"cs/key/audiomute");
+    _btnVideo    = ui_button(parent, "Video aus", LV_SIZE_CONTENT, TOUCH_H, _key_cb, (void*)"cs/key/videooff");
+    _btnMedia    = ui_button(parent, "Pause",     LV_SIZE_CONTENT, TOUCH_H, _key_cb, (void*)"cs/key/mediapause");
+    ui_box(parent, 0, 0, 10, 1, C_SURFACE);   // Abstand: Blackout soll niemand aus Versehen treffen
+    _btnBlackout = ui_button(parent, "Blackout",  LV_SIZE_CONTENT, TOUCH_H, _key_cb, (void*)"cs/key/blackout");
     lv_obj_set_style_bg_color(_btnBlackout, C_RED_DIM, 0);
-    lv_obj_set_style_border_color(_btnBlackout, C_RED, 0);
-    lv_obj_set_style_border_width(_btnBlackout, 1, 0);
-    lv_obj_set_style_radius(_btnBlackout, 2, 0);
-    lv_obj_set_style_pad_hor(_btnBlackout, 10, 0);
-    lv_obj_set_style_pad_ver(_btnBlackout, 0, 0);
-    lv_obj_add_event_cb(_btnBlackout, _blackout_cb, LV_EVENT_CLICKED, nullptr);
-    {
-        lv_obj_t* lbl = lv_label_create(_btnBlackout);
-        lv_label_set_text(lbl, "BLACKOUT");
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
-        lv_obj_set_style_text_color(lbl, C_RED, 0);
-        lv_obj_center(lbl);
-    }
-
-    _btnAudio = makeToggleBtn("AUDIO",  _audio_cb);
-    _btnVideo = makeToggleBtn("VIDEO",  _video_cb);
-    _btnMedia = makeToggleBtn("PAUSE",  _media_cb);
-
-    // Verbindungs-Indikator
-    _lblConn = lv_label_create(parent);
-    lv_label_set_text(_lblConn, LV_SYMBOL_CLOSE);
-    lv_obj_set_style_text_color(_lblConn, C_RED, 0);
-    lv_obj_set_style_text_font(_lblConn, &lv_font_montserrat_18, 0);
-
-    // Settings-Gear
-    _btnSettings = lv_button_create(parent);
-    lv_obj_set_size(_btnSettings, 34, 34);
-    lv_obj_set_style_bg_color(_btnSettings, C_SURFACE, 0);
-    lv_obj_set_style_border_color(_btnSettings, C_BORDER_HL, 0);
-    lv_obj_set_style_border_width(_btnSettings, 1, 0);
-    lv_obj_set_style_radius(_btnSettings, 2, 0);
-    lv_obj_add_event_cb(_btnSettings, _settings_cb, LV_EVENT_CLICKED, nullptr);
-    {
-        lv_obj_t* ico = lv_label_create(_btnSettings);
-        lv_label_set_text(ico, LV_SYMBOL_SETTINGS);
-        lv_obj_set_style_text_font(ico, &lv_font_montserrat_16, 0);
-        lv_obj_set_style_text_color(ico, C_TEXT_DIM, 0);
-        lv_obj_center(ico);
-    }
 }
 
 void MainLayout::_buildTabBar(lv_obj_t* parent) {
-    int tabW = CONTENT_W / 5;   // 160px pro Tab
-
-    for (int i = 0; i < 5; i++) {
-        _tabBtns[i] = lv_button_create(parent);
-        lv_obj_set_size(_tabBtns[i], tabW, TABBAR_H);
-        // Eckig, kein Radius
-        lv_obj_set_style_bg_color(_tabBtns[i], C_BG, 0);
-        lv_obj_set_style_border_width(_tabBtns[i], 0, 0);
-        lv_obj_set_style_radius(_tabBtns[i], 0, 0);
-        lv_obj_set_style_pad_all(_tabBtns[i], 0, 0);
-        lv_obj_add_event_cb(_tabBtns[i], _tab_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
-
-        lv_obj_t* lbl = lv_label_create(_tabBtns[i]);
-        lv_label_set_text(lbl, TAB_LABELS[i]);
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
-        lv_obj_set_style_text_color(lbl, C_TEXT_DIM, 0);
-        lv_obj_center(lbl);
+    for (int i = 0; i < NAV_COUNT; i++) {
+        int x = i * CONTENT_W / NAV_COUNT, w = (i + 1) * CONTENT_W / NAV_COUNT - x;
+        lv_obj_t* b = lv_button_create(parent);
+        lv_obj_set_pos(b, x, 0);
+        lv_obj_set_size(b, w, TABBAR_H);
+        lv_obj_set_style_radius(b, 0, 0);
+        lv_obj_set_style_shadow_width(b, 0, 0);
+        lv_obj_set_style_pad_all(b, 0, 0);
+        lv_obj_set_style_border_side(b, LV_BORDER_SIDE_TOP, 0);
+        lv_obj_set_style_border_width(b, 3, 0);
+        lv_obj_add_event_cb(b, _tab_cb, LV_EVENT_CLICKED, (void*)(intptr_t)i);
+        lv_obj_align(ui_label(b, NAV[i].icon,  &font_xl, C_TEXT), LV_ALIGN_TOP_MID, 0, 6);
+        lv_obj_align(ui_label(b, NAV[i].label, &font_s,  C_TEXT), LV_ALIGN_BOTTOM_MID, 0, -6);
+        _tabBtns[i] = b;
     }
 }
+
 void MainLayout::switchTab(ActiveTab tab) {
     _activeTab = tab;
     ColorSourceAPI::instance().setActiveTab(tab);
 
-    for (int i = 0; i < 5; i++) {
-        bool active = (i == (int)tab);
+    SettingsView::instance().hideKeyboard();
 
-        if (active) {
-            lv_obj_set_style_bg_color(_tabBtns[i], C_HIGHLIGHT, 0);
-            lv_obj_set_style_border_color(_tabBtns[i], C_ACCENT, 0);
-            lv_obj_set_style_border_width(_tabBtns[i], 2, 0);
-            lv_obj_set_style_border_side(_tabBtns[i], LV_BORDER_SIDE_BOTTOM, 0);
-            lv_obj_set_style_text_color(lv_obj_get_child(_tabBtns[i], 0), C_ACCENT, 0);
-        } else {
-            lv_obj_set_style_bg_color(_tabBtns[i], C_BG, 0);
-            lv_obj_set_style_border_width(_tabBtns[i], 0, 0);
-            lv_obj_set_style_text_color(lv_obj_get_child(_tabBtns[i], 0), C_TEXT_DIM, 0);
-        }
+    int nav = (tab == TAB_WIFI) ? TAB_SETTINGS : tab;
+    for (int i = 0; i < NAV_COUNT; i++) {
+        bool active = (i == nav);
+        lv_obj_set_style_bg_color(_tabBtns[i], active ? C_SURFACE2 : C_SURFACE, 0);
+        lv_obj_set_style_border_color(_tabBtns[i], active ? C_ACCENT : C_SURFACE, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(_tabBtns[i], 0), active ? C_ACCENT : C_TEXT_DIM, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(_tabBtns[i], 1), active ? C_TEXT : C_TEXT_DIM, 0);
     }
 
     auto setVisible = [](lv_obj_t* obj, bool visible) {
@@ -198,34 +123,26 @@ void MainLayout::switchTab(ActiveTab tab) {
     setVisible(PatchView::instance().root(),     tab == TAB_PATCH);
     setVisible(SettingsView::instance().root(),  tab == TAB_SETTINGS);
     setVisible(WiFiSetupView::instance().root(), tab == TAB_WIFI);
+    if (tab == TAB_WIFI) WiFiSetupView::instance().startScan();
 }
 
 void MainLayout::updateStatus(const StatusData& s) {
-    char buf[80];
-    snprintf(buf, sizeof(buf), "SHOW: %s", s.fileName);
-    lv_label_set_text(_lblShow, buf);
+    lv_label_set_text(_lblShow, s.fileName[0] ? s.fileName : "Unbenannte Show");
 
+    _updateToggleBtn(_btnAudio,    s.audioMuted,  C_ACCENT, C_SURFACE2);
+    _updateToggleBtn(_btnVideo,    s.videoOff,    C_ACCENT, C_SURFACE2);
+    _updateToggleBtn(_btnMedia,    s.mediaPaused, C_ACCENT, C_SURFACE2);
     _updateToggleBtn(_btnBlackout, s.blackout,    C_RED,    C_RED_DIM);
-    _updateToggleBtn(_btnAudio,    s.audioMuted,  C_ORANGE, C_SURFACE2);
-    _updateToggleBtn(_btnVideo,    s.videoOff,    C_PURPLE, C_SURFACE2);
-    _updateToggleBtn(_btnMedia,    s.mediaPaused, C_CYAN,   C_SURFACE2);
 }
 
 void MainLayout::setConnectionState(bool connected) {
-    if (connected) {
-        lv_label_set_text(_lblConn, LV_SYMBOL_WIFI);
-        lv_obj_set_style_text_color(_lblConn, C_GREEN, 0);
-    } else {
-        lv_label_set_text(_lblConn, LV_SYMBOL_CLOSE);
-        lv_obj_set_style_text_color(_lblConn, C_RED, 0);
-    }
+    lv_label_set_text(_lblConn, connected ? LV_SYMBOL_OK : LV_SYMBOL_WARNING);
+    lv_obj_set_style_text_color(_lblConn, connected ? C_GREEN : C_RED, 0);
+    if (!connected) lv_label_set_text(_lblShow, "Keine Konsole");
 }
 
 void MainLayout::_updateToggleBtn(lv_obj_t* btn, bool active,
                                    lv_color_t activeColor, lv_color_t inactiveColor) {
     lv_obj_set_style_bg_color(btn, active ? activeColor : inactiveColor, 0);
-    lv_obj_set_style_border_color(btn, active ? activeColor : C_BORDER_HL, 0);
-    lv_obj_set_style_text_color(
-        lv_obj_get_child(btn, 0),
-        active ? C_TEXT : C_TEXT_DIM, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(btn, 0), active ? C_ON_ACCENT : C_TEXT, 0);
 }

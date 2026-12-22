@@ -70,6 +70,15 @@ void TAMC_GT911::read(void) {
   uint8_t bufferStatus = pointInfo >> 7 & 1;
   uint8_t proximityValid = pointInfo >> 5 & 1;
   uint8_t haveKey = pointInfo >> 4 & 1;
+  // TIFETC: Der Chip meldet nur etwa alle 13 ms. Dazwischen gilt der letzte Stand,
+  // sonst wirkt ein gehaltener Finger wie viele schnelle Tipps. Mehr als 5 Finger
+  // gibt es nicht (gestörte Antwort) und würde hinter points[] schreiben.
+  if (!bufferStatus || (pointInfo & 0xF) > 5) {
+    if (isTouched && millis() - lastReport > 100) { isTouched = false; touches = 0; }
+    if (bufferStatus) writeByteData(GT911_POINT_INFO, 0);
+    return;
+  }
+  lastReport = millis();
   isLargeDetect = pointInfo >> 6 & 1;
   touches = pointInfo & 0xF;
   // Serial.print("bufferStatus: ");Serial.println(bufferStatus);
@@ -78,7 +87,7 @@ void TAMC_GT911::read(void) {
   // Serial.print("haveKey: ");Serial.println(haveKey);
   // Serial.print("touches: ");Serial.println(touches);
   isTouched = touches > 0;
-  if (bufferStatus == 1 && isTouched) {
+  if (isTouched) {
     for (uint8_t i=0; i<touches; i++) {
       readBlockData(data, GT911_POINT_1 + i * 8, 7);
       points[i] = readPoint(data);

@@ -3,238 +3,280 @@
 #include "../../config/Config.h"
 #include "../../api/ColorSourceAPI.h"
 #include "../../hardware/Encoders.h"
-#include "WiFiSetupView.h"
+#include "../../network/ConsoleDiscovery.h"
 #include "MainLayout.h"
+#include <WiFi.h>
 
-// Dropdown-Optionen für Button-Belegung
-static String _buildDropdownOptions() {
-    String opts;
-    for (int i = 0; i < BUTTON_OPTIONS_COUNT; i++) {
-        if (i > 0) opts += "\n";
-        opts += BUTTON_OPTIONS[i].label;
-    }
-    return opts;
-}
+static const int MENU_W = 170;
+static const int PAGE_W = CONTENT_W - MENU_W;
+static const int PAD    = 20;
 
-static void _test_cb(lv_event_t* e) {
-    lv_obj_t* lblTest = (lv_obj_t*)lv_event_get_user_data(e);
-    lv_label_set_text(lblTest, "Teste...");
-    lv_obj_set_style_text_color(lblTest, C_TEXT_DIM, 0);
-    // Async: Status-Abfrage direkt – Ergebnis kommt beim nächsten Poll
-    ColorSourceAPI::instance().sendCmd("/cs/get/status");
-    lv_label_set_text(lblTest, LV_SYMBOL_OK " Gesendet");
-    lv_obj_set_style_text_color(lblTest, C_GREEN, 0);
-}
+static const uint32_t AUTO_SEARCH_AFTER_MS = 10000;   // so lange ohne Konsole → selbst suchen
+static const uint32_t AUTO_SEARCH_EVERY_MS = 60000;
 
-static void _save_cb(lv_event_t*) {
-    SettingsView& self = SettingsView::instance();
-    Config::instance().consoleIp   = lv_textarea_get_text(self.taIp());
-    Config::instance().consolePort = atoi(lv_textarea_get_text(self.taPort()));
-    Config::instance().save();
-    ColorSourceAPI::instance().setBaseUrl(Config::instance().getBaseUrl());
-    ColorSourceAPI::instance().requestPatchRefresh();
-}
-
-static void _wifi_cb(lv_event_t*) {
-    MainLayout::instance().switchTab(TAB_WIFI);
-}
-
-static void _ta_event_cb(lv_event_t* e) {
-    lv_event_code_t code = lv_event_get_code(e);
-    lv_obj_t* ta = lv_event_get_target_obj(e);
-    lv_obj_t* kb = (lv_obj_t*)lv_event_get_user_data(e);
-
-    if (code == LV_EVENT_FOCUSED || code == LV_EVENT_CLICKED) {
-        lv_keyboard_set_textarea(kb, ta);
-        lv_obj_remove_flag(kb, LV_OBJ_FLAG_HIDDEN);
-        
-        // Wenn Port ausgewählt, Zahlenblock zeigen
-        if (ta == SettingsView::instance().taPort()) {
-            lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_NUMBER);
-        } else {
-            lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
-        }
-    } else if (code == LV_EVENT_READY || code == LV_EVENT_CANCEL || code == LV_EVENT_DEFOCUSED) {
-        lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
-        lv_indev_reset(nullptr, ta); // Fokus verlieren
-    }
-}
+// ── Aufbau ───────────────────────────────────────────────────────
 
 void SettingsView::init(lv_obj_t* parent) {
-    _root = lv_obj_create(parent);
-    lv_obj_set_size(_root, CONTENT_W, CONTENT_H);
-    lv_obj_set_pos(_root, 0, 0);
-    lv_obj_set_style_bg_color(_root, C_BG, 0);
-    lv_obj_set_style_border_width(_root, 0, 0);
-    lv_obj_set_style_pad_all(_root, 8, 0);
+    _root = ui_box(parent, 0, 0, CONTENT_W, CONTENT_H, C_BG);
 
-    // Tastatur auf lv_layer_top() – volle Bildschirmbreite, kein Clipping durch _root
+    static const char* NAMES[PAGES] = { "Konsole", "WLAN", "Tasten", "Regler" };
+    for (int i = 0; i < PAGES; i++) {
+        _menu[i] = ui_button(_root, NAMES[i], MENU_W - 16, 60, [](lv_event_t* e) {
+            SettingsView::instance().showPage((int)(intptr_t)lv_event_get_user_data(e));
+        }, (void*)(intptr_t)i);
+        lv_obj_set_pos(_menu[i], 8, 12 + i * 68);
+        _pages[i] = ui_box(_root, MENU_W, 0, PAGE_W, CONTENT_H, C_BG);
+    }
+
+    // Tastatur auf dem Top-Layer: volle Breite, wird nicht beschnitten
     _kb = lv_keyboard_create(lv_layer_top());
-    lv_obj_set_size(_kb, 800, 210);
+    lv_obj_set_size(_kb, CONTENT_W, 250);
     lv_obj_align(_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_keyboard_set_mode(_kb, LV_KEYBOARD_MODE_NUMBER);
     lv_obj_add_flag(_kb, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_bg_color(_kb, C_SURFACE2, 0);
-    lv_obj_set_style_text_color(_kb, C_TEXT, 0);
 
-    _buildConsoleSection(_root, 0);
-    _buildButtonSection(_root, 100);
-    _buildEncoderSection(_root, 230);
+    _buildConsole(_pages[0]);
+    _buildWifi(_pages[1]);
+    _buildButtons(_pages[2]);
+    _buildEncoders(_pages[3]);
+    showPage(0);
 
-    // Speichern-Button
-    lv_obj_t* btnSave = lv_button_create(_root);
-    lv_obj_set_size(btnSave, 160, 36);
-    lv_obj_set_pos(btnSave, 8, CONTENT_H - 50);
-    lv_obj_set_style_bg_color(btnSave, C_GREEN, 0);
-    lv_obj_add_event_cb(btnSave, _save_cb, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* saveLbl = lv_label_create(btnSave);
-    lv_label_set_text(saveLbl, LV_SYMBOL_SAVE "  Speichern");
-    lv_obj_set_style_text_color(saveLbl, C_TEXT, 0);
-    lv_obj_center(saveLbl);
-
-    // WiFi-Button
-    lv_obj_t* btnWifi = lv_button_create(_root);
-    lv_obj_set_size(btnWifi, 200, 36);
-    lv_obj_set_pos(btnWifi, 180, CONTENT_H - 50);
-    lv_obj_add_style(btnWifi, style_btn(), 0);
-    lv_obj_add_event_cb(btnWifi, _wifi_cb, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* wifiLbl = lv_label_create(btnWifi);
-    lv_label_set_text(wifiLbl, LV_SYMBOL_WIFI "  WiFi neu einrichten");
-    lv_obj_center(wifiLbl);
+    lv_timer_create(_tick, 1000, nullptr);
 }
 
-void SettingsView::_buildConsoleSection(lv_obj_t* parent, int y) {
-    lv_obj_t* box = lv_obj_create(parent);
-    lv_obj_set_size(box, CONTENT_W - 16, 88);
-    lv_obj_set_pos(box, 0, y);
-    lv_obj_add_style(box, style_surface(), 0);
-
-    lv_obj_t* hdr = lv_label_create(box);
-    lv_label_set_text(hdr, "Konsole");
-    lv_obj_add_style(hdr, style_label_heading(), 0);
-    lv_obj_align(hdr, LV_ALIGN_TOP_LEFT, 0, 0);
-
-    // IP-Eingabe
-    lv_obj_t* lblIp = lv_label_create(box);
-    lv_label_set_text(lblIp, "IP:");
-    lv_obj_set_pos(lblIp, 0, 22);
-
-    _taIp = lv_textarea_create(box);
-    lv_obj_set_size(_taIp, 200, 32);
-    lv_obj_set_pos(_taIp, 30, 18);
-    lv_textarea_set_text(_taIp, Config::instance().consoleIp.c_str());
-    lv_textarea_set_one_line(_taIp, true);
-    lv_obj_add_event_cb(_taIp, _ta_event_cb, LV_EVENT_ALL, _kb);
-
-    // Port-Eingabe
-    lv_obj_t* lblPort = lv_label_create(box);
-    lv_label_set_text(lblPort, "Port:");
-    lv_obj_set_pos(lblPort, 244, 22);
-
-    _taPort = lv_textarea_create(box);
-    lv_obj_set_size(_taPort, 80, 32);
-    lv_obj_set_pos(_taPort, 288, 18);
-    char portBuf[8];
-    snprintf(portBuf, sizeof(portBuf), "%d", Config::instance().consolePort);
-    lv_textarea_set_text(_taPort, portBuf);
-    lv_textarea_set_one_line(_taPort, true);
-    lv_obj_add_event_cb(_taPort, _ta_event_cb, LV_EVENT_ALL, _kb);
-
-    // Test-Button
-    lv_obj_t* btnTest = lv_button_create(box);
-    lv_obj_set_size(btnTest, 120, 32);
-    lv_obj_set_pos(btnTest, 380, 18);
-    lv_obj_add_style(btnTest, style_btn(), 0);
-    _lblTest = lv_label_create(box);
-    lv_label_set_text(_lblTest, "");
-    lv_obj_set_pos(_lblTest, 510, 26);
-    lv_obj_add_event_cb(btnTest, _test_cb, LV_EVENT_CLICKED, _lblTest);
-    lv_obj_t* testLbl = lv_label_create(btnTest);
-    lv_label_set_text(testLbl, LV_SYMBOL_REFRESH "  Test");
-    lv_obj_center(testLbl);
+void SettingsView::showPage(int page) {
+    if (page < 0 || page >= PAGES) return;
+    hideKeyboard();
+    for (int i = 0; i < PAGES; i++) {
+        lv_obj_set_hidden(_pages[i], i != page);
+        lv_obj_set_style_bg_color(_menu[i], i == page ? C_HIGHLIGHT : C_SURFACE, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(_menu[i], 0), i == page ? C_ACCENT : C_TEXT, 0);
+    }
 }
 
-void SettingsView::_buildButtonSection(lv_obj_t* parent, int y) {
-    lv_obj_t* box = lv_obj_create(parent);
-    lv_obj_set_size(box, CONTENT_W - 16, 120);
-    lv_obj_set_pos(box, 0, y);
-    lv_obj_add_style(box, style_surface(), 0);
+// ── Konsole ──────────────────────────────────────────────────────
 
-    lv_obj_t* hdr = lv_label_create(box);
-    lv_label_set_text(hdr, "Button-Belegung");
-    lv_obj_add_style(hdr, style_label_heading(), 0);
-    lv_obj_align(hdr, LV_ALIGN_TOP_LEFT, 0, 0);
+static void _ta_cb(lv_event_t* e) {
+    lv_event_code_t code = lv_event_get_code(e);
+    lv_obj_t* kb = (lv_obj_t*)lv_event_get_user_data(e);
+    if (code == LV_EVENT_FOCUSED || code == LV_EVENT_CLICKED) {
+        lv_keyboard_set_textarea(kb, lv_event_get_target_obj(e));
+        lv_obj_remove_flag(kb, LV_OBJ_FLAG_HIDDEN);
+    } else if (code == LV_EVENT_READY || code == LV_EVENT_CANCEL) {
+        SettingsView::instance().hideKeyboard();
+    }
+}
 
-    String opts = _buildDropdownOptions();
-    const char* labels[] = { "BTN 1", "BTN 2", "BTN 3", "BTN 4" };
+void SettingsView::hideKeyboard() {
+    if (!_kb) return;
+    lv_obj_add_flag(_kb, LV_OBJ_FLAG_HIDDEN);
+    lv_keyboard_set_textarea(_kb, nullptr);
+}
 
+void SettingsView::_buildConsole(lv_obj_t* p) {
+    _lblConn = ui_label(p, "Noch keine Konsole verbunden", &font_l, C_TEXT);
+    lv_obj_set_pos(_lblConn, PAD, 18);
+
+    auto field = [&](const char* name, const char* value, int x, int w, int maxLen) {
+        lv_obj_set_pos(ui_label(p, name, &font_s, C_TEXT_DIM), x, 56);
+        lv_obj_t* ta = lv_textarea_create(p);
+        lv_textarea_set_one_line(ta, true);
+        lv_textarea_set_max_length(ta, maxLen);
+        lv_textarea_set_accepted_chars(ta, "0123456789.");
+        lv_textarea_set_text(ta, value);
+        lv_obj_set_size(ta, w, TOUCH_H);
+        lv_obj_set_pos(ta, x, 76);
+        lv_obj_add_event_cb(ta, _ta_cb, LV_EVENT_ALL, _kb);
+        return ta;
+    };
+    char port[8];
+    snprintf(port, sizeof(port), "%u", Config::instance().consolePort);
+    _taIp   = field("IP-Adresse", Config::instance().consoleIp.c_str(), PAD, 250, 15);
+    _taPort = field("Port", port, PAD + 262, 110, 5);
+
+    lv_obj_set_pos(ui_button(p, "Verbinden", 180, TOUCH_H, [](lv_event_t*) {
+        SettingsView& v = SettingsView::instance();
+        String ip = lv_textarea_get_text(v._taIp);
+        v._connect(ip.c_str());
+    }, nullptr, BTN_PRIMARY), PAD + 384, 76);
+
+    lv_obj_set_pos(ui_button(p, LV_SYMBOL_REFRESH "  Konsole suchen", 250, 52, [](lv_event_t*) {
+        SettingsView::instance()._startSearch(false);
+    }), PAD, 146);
+    _lblSearch = ui_label(p, "Sucht im selben WLAN", &font_m, C_TEXT_DIM);
+    lv_obj_set_pos(_lblSearch, PAD + 266, 163);
+
+    _results = ui_box(p, PAD, 208, PAGE_W - 2 * PAD, CONTENT_H - 212, C_BG);
+    lv_obj_add_flag(_results, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_flex_flow(_results, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_gap(_results, 8, 0);
+}
+
+void SettingsView::_connect(const char* ip) {
+    hideKeyboard();
+    IPAddress parsed;
+    int port = atoi(lv_textarea_get_text(_taPort));
+    if (!parsed.fromString(ip) || port < 1 || port > 65535) {
+        lv_label_set_text(_lblConn, "IP-Adresse oder Port ist ungültig");
+        lv_obj_set_style_text_color(_lblConn, C_RED, 0);
+        return;
+    }
+    if (strcmp(lv_textarea_get_text(_taIp), ip) != 0) lv_textarea_set_text(_taIp, ip);
+
+    lv_label_set_text_fmt(_lblConn, "Verbinde mit %s …", ip);
+    lv_obj_set_style_text_color(_lblConn, C_TEXT, 0);
+
+    Config& c = Config::instance();
+    if (c.consoleIp != ip || c.consolePort != port) {
+        c.consoleIp = ip;
+        c.consolePort = port;
+        c.save();
+    }
+    ColorSourceAPI::instance().setBaseUrl(c.getBaseUrl());   // Ergebnis → setConnectionState()
+}
+
+void SettingsView::setConnectionState(bool connected) {
+    const char* ip = Config::instance().consoleIp.c_str();
+    if (connected)  lv_label_set_text_fmt(_lblConn, "Verbunden mit %s", ip);
+    else if (ip[0]) lv_label_set_text_fmt(_lblConn, "Keine Antwort von %s", ip);
+    else            lv_label_set_text(_lblConn, "Noch keine Konsole verbunden");
+    lv_obj_set_style_text_color(_lblConn, connected ? C_GREEN : C_RED, 0);
+}
+
+// ── Konsolensuche ────────────────────────────────────────────────
+
+void SettingsView::_startSearch(bool automatic) {
+    if (ConsoleDiscovery::instance().running()) return;
+    if (!ConsoleDiscovery::instance().start(Config::instance().consolePort, _search_done)) {
+        if (!automatic) lv_label_set_text(_lblSearch, "Erst mit einem WLAN verbinden");
+        return;
+    }
+    _autoSearch = automatic;
+    lv_obj_clean(_results);
+    lv_label_set_text(_lblSearch, "Suche läuft, etwa 10 Sekunden …");
+}
+
+void SettingsView::_search_done() {
+    SettingsView& v = instance();
+    ConsoleDiscovery& d = ConsoleDiscovery::instance();
+
+    if (d.count() == 0) {
+        lv_label_set_text(v._lblSearch, "Nichts gefunden. Ist die Konsole an?");
+        return;
+    }
+    lv_label_set_text(v._lblSearch, d.count() == 1 ? "1 Konsole gefunden" : "Gefunden, bitte antippen:");
+    lv_obj_clean(v._results);
+    for (int i = 0; i < d.count(); i++) {
+        ui_button(v._results, d.ip(i), 190, 52, [](lv_event_t* e) {
+            SettingsView::instance()._connect(
+                ConsoleDiscovery::instance().ip((int)(intptr_t)lv_event_get_user_data(e)));
+        }, (void*)(intptr_t)i);
+    }
+
+    // Selbst verbinden nur, wenn es eindeutig ist und niemand gerade tippt
+    bool typing = !lv_obj_has_flag(v._kb, LV_OBJ_FLAG_HIDDEN);
+    if (d.count() == 1 && !typing && !ColorSourceAPI::instance().isConnected()) v._connect(d.ip(0));
+}
+
+void SettingsView::_tick(lv_timer_t*) {
+    SettingsView& v = instance();
+
+    static uint32_t offlineSince = 0, lastSearch = 0;
+    uint32_t now = millis();
+    if (ColorSourceAPI::instance().isConnected() || WiFi.status() != WL_CONNECTED) {
+        offlineSince = now;
+    } else if (now - offlineSince > AUTO_SEARCH_AFTER_MS &&
+               (lastSearch == 0 || now - lastSearch > AUTO_SEARCH_EVERY_MS)) {
+        lastSearch = now;
+        v._startSearch(true);
+    }
+
+    static String shown;
+    String wifi = WiFi.status() == WL_CONNECTED
+        ? "Verbunden mit " + WiFi.SSID() + "\nEigene Adresse: " + WiFi.localIP().toString()
+        : String("Nicht verbunden");
+    if (wifi != shown) {
+        shown = wifi;
+        lv_label_set_text(v._lblWifi, wifi.c_str());
+    }
+}
+
+// ── WLAN ─────────────────────────────────────────────────────────
+
+void SettingsView::_buildWifi(lv_obj_t* p) {
+    _lblWifi = ui_label(p, "Nicht verbunden", &font_l, C_TEXT);
+    lv_obj_set_pos(_lblWifi, PAD, 18);
+    lv_obj_set_pos(ui_button(p, LV_SYMBOL_WIFI "  Netzwerk wählen", 250, 52, [](lv_event_t*) {
+        MainLayout::instance().switchTab(TAB_WIFI);
+    }), PAD, 92);
+}
+
+// ── Tasten ───────────────────────────────────────────────────────
+
+void SettingsView::_buildButtons(lv_obj_t* p) {
+    lv_obj_set_pos(ui_label(p, "Was die Tasten am Gehäuse auslösen", &font_l, C_TEXT), PAD, 18);
+
+    String opts;
+    for (int i = 0; i < BUTTON_OPTIONS_COUNT; i++) {
+        if (i) opts += "\n";
+        opts += BUTTON_OPTIONS[i].label;
+    }
     for (int i = 0; i < 4; i++) {
-        int x = i * 190;
-        lv_obj_t* lbl = lv_label_create(box);
-        lv_label_set_text(lbl, labels[i]);
-        lv_obj_set_pos(lbl, x, 28);
-        lv_obj_set_style_text_color(lbl, C_TEXT_DIM, 0);
+        int x = PAD + (i % 2) * 300, y = 64 + (i / 2) * 92;
+        char name[12];
+        snprintf(name, sizeof(name), "Taste %d", i + 1);
+        lv_obj_set_pos(ui_label(p, name, &font_s, C_TEXT_DIM), x, y);
 
-        _ddBtn[i] = lv_dropdown_create(box);
-        lv_obj_set_size(_ddBtn[i], 180, 34);
-        lv_obj_set_pos(_ddBtn[i], x, 46);
-        lv_dropdown_set_options(_ddBtn[i], opts.c_str());
+        lv_obj_t* dd = lv_dropdown_create(p);
+        lv_dropdown_set_options(dd, opts.c_str());
+        lv_obj_set_size(dd, 280, TOUCH_H);
+        lv_obj_set_pos(dd, x, y + 20);
+        lv_obj_set_style_text_line_space(lv_dropdown_get_list(dd), 18, 0);   // Einträge fingerbreit
+        for (int j = 0; j < BUTTON_OPTIONS_COUNT; j++)
+            if (Config::instance().btnCmd[i] == BUTTON_OPTIONS[j].cmd) lv_dropdown_set_selected(dd, j);
 
-        // Aktuelle Belegung vorwählen
-        for (int j = 0; j < BUTTON_OPTIONS_COUNT; j++) {
-            if (Config::instance().btnCmd[i] == BUTTON_OPTIONS[j].cmd) {
-                lv_dropdown_set_selected(_ddBtn[i], j);
-                break;
-            }
-        }
-
-        // Callback: Änderung in Config übernehmen
-        lv_obj_add_event_cb(_ddBtn[i], [](lv_event_t* ev) {
-            int i2 = (int)(intptr_t)lv_event_get_user_data(ev);
-            uint32_t sel = lv_dropdown_get_selected(
-                lv_event_get_target_obj(ev));
-            if (sel < (uint32_t)BUTTON_OPTIONS_COUNT) {
-                Config::instance().btnCmd[i2] = BUTTON_OPTIONS[sel].cmd;
-            }
+        lv_obj_add_event_cb(dd, [](lv_event_t* e) {
+            uint32_t sel = lv_dropdown_get_selected(lv_event_get_target_obj(e));
+            if (sel >= (uint32_t)BUTTON_OPTIONS_COUNT) return;
+            Config::instance().btnCmd[(int)(intptr_t)lv_event_get_user_data(e)] = BUTTON_OPTIONS[sel].cmd;
+            Config::instance().save();
         }, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)i);
     }
 }
 
-void SettingsView::_buildEncoderSection(lv_obj_t* parent, int y) {
-    lv_obj_t* box = lv_obj_create(parent);
-    lv_obj_set_size(box, CONTENT_W - 16, 80);
-    lv_obj_set_pos(box, 0, y);
-    lv_obj_add_style(box, style_surface(), 0);
+// ── Regler ───────────────────────────────────────────────────────
 
-    lv_obj_t* hdr = lv_label_create(box);
-    lv_label_set_text(hdr, "Encoder-Sensitivitaet");
-    lv_obj_add_style(hdr, style_label_heading(), 0);
-    lv_obj_align(hdr, LV_ALIGN_TOP_LEFT, 0, 0);
+void SettingsView::_updateEncoderLabel(int i) {
+    int div = i == 0 ? Config::instance().encPanDiv : Config::instance().encTiltDiv;
+    lv_label_set_text_fmt(_lblEnc[i], div == 1 ? "%s: jeder Impuls zählt" : "%s: jeder %d. Impuls zählt",
+                          i == 0 ? "Pan" : "Tilt", div);
+}
 
-    const char* encLabels[] = { "Pan", "Tilt" };
-    uint8_t* divPtrs[] = { &Config::instance().encPanDiv, &Config::instance().encTiltDiv };
-    lv_obj_t** sliders[] = { &_slPan, &_slTilt };
+void SettingsView::_buildEncoders(lv_obj_t* p) {
+    lv_obj_set_pos(ui_label(p, "Empfindlichkeit der Drehregler", &font_l, C_TEXT), PAD, 18);
 
     for (int i = 0; i < 2; i++) {
-        lv_obj_t* lbl = lv_label_create(box);
-        lv_label_set_text(lbl, encLabels[i]);
-        lv_obj_set_pos(lbl, i * 400, 28);
-        lv_obj_set_style_text_color(lbl, C_TEXT_DIM, 0);
+        int y = 72 + i * 104;
+        _lblEnc[i] = ui_label(p, "", &font_m, C_TEXT);
+        lv_obj_set_pos(_lblEnc[i], PAD, y);
+        _updateEncoderLabel(i);
 
-        *sliders[i] = lv_slider_create(box);
-        lv_slider_set_range(*sliders[i], 1, 8);
-        lv_slider_set_value(*sliders[i], *divPtrs[i], LV_ANIM_OFF);
-        lv_obj_set_size(*sliders[i], 200, 16);
-        lv_obj_set_pos(*sliders[i], i * 400 + 50, 32);
-        lv_obj_add_event_cb(*sliders[i], [](lv_event_t* ev) {
-            int i2 = (int)(intptr_t)lv_event_get_user_data(ev);
-            int val = lv_slider_get_value(lv_event_get_target_obj(ev));
-            if (i2 == 0) {
-                Config::instance().encPanDiv = val;
-                Encoders::instance().setPanDiv(val);
-            } else {
-                Config::instance().encTiltDiv = val;
-                Encoders::instance().setTiltDiv(val);
-            }
+        lv_obj_t* sl = lv_slider_create(p);
+        lv_slider_set_range(sl, 1, 8);
+        lv_slider_set_value(sl, i == 0 ? Config::instance().encPanDiv : Config::instance().encTiltDiv, LV_ANIM_OFF);
+        lv_obj_set_size(sl, 420, 18);
+        lv_obj_set_pos(sl, PAD + 70, y + 42);
+        lv_obj_set_ext_click_area(sl, 18);
+        lv_obj_set_pos(ui_label(p, "schnell", &font_s, C_TEXT_DIM), PAD, y + 42);
+        lv_obj_set_pos(ui_label(p, "fein", &font_s, C_TEXT_DIM), PAD + 512, y + 42);
+
+        lv_obj_add_event_cb(sl, [](lv_event_t* e) {
+            int i = (int)(intptr_t)lv_event_get_user_data(e);
+            int val = lv_slider_get_value(lv_event_get_target_obj(e));
+            if (i == 0) { Config::instance().encPanDiv  = val; Encoders::instance().setPanDiv(val); }
+            else        { Config::instance().encTiltDiv = val; Encoders::instance().setTiltDiv(val); }
+            SettingsView::instance()._updateEncoderLabel(i);
         }, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)i);
+        lv_obj_add_event_cb(sl, [](lv_event_t*) { Config::instance().save(); }, LV_EVENT_RELEASED, nullptr);
     }
 }

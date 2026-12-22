@@ -22,12 +22,11 @@
 #define LV_LOG_LEVEL LV_LOG_LEVEL_WARN
 
 // Schriften (Montserrat – für 4.3" 190 DPI brauchen wir mind. 14px)
-#define LV_FONT_MONTSERRAT_10  1
-#define LV_FONT_MONTSERRAT_12  1
+// 10/12/18 px entfallen: auf Armlänge nicht lesbar
 #define LV_FONT_MONTSERRAT_14  1
 #define LV_FONT_MONTSERRAT_16  1
-#define LV_FONT_MONTSERRAT_18  1
 #define LV_FONT_MONTSERRAT_20  1
+#define LV_FONT_MONTSERRAT_24  1
 #define LV_FONT_DEFAULT        &lv_font_montserrat_14
 
 // Widgets aktivieren
@@ -41,6 +40,10 @@
 #define LV_USE_DROPDOWN 1
 #define LV_USE_FLEX     1
 #define LV_USE_GRID     1
+
+// Keine Größen-/Farbanimation beim Tippen: jede Animation zeichnet mehrfach neu
+#define LV_THEME_DEFAULT_GROW            0
+#define LV_THEME_DEFAULT_TRANSITION_TIME 0
 
 // Animationen
 #define LV_USE_ANIM  1

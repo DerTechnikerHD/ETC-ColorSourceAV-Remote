@@ -20,6 +20,7 @@ private:
     lv_obj_t* _statusLbl   = nullptr;
     lv_obj_t* _pwdScreen   = nullptr;
     lv_obj_t* _pwdTitle    = nullptr;
+    lv_obj_t* _pwdStatus   = nullptr;
     lv_obj_t* _taPwd       = nullptr;
     lv_obj_t* _kbd         = nullptr;
     char      _selSsid[64] = {};

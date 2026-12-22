@@ -24,18 +24,18 @@ struct ButtonOption {
 
 static const ButtonOption BUTTON_OPTIONS[] = {
     { "GO",             "cs/playback/go"         },
-    { "Back",           "cs/playback/goback"      },
+    { "Zurück",           "cs/playback/goback"      },
     { "Pause",          "cs/playback/pause"       },
     { "Blackout",       "cs/key/blackout"         },
-    { "Audio Mute",     "cs/key/audiomute"        },
-    { "Video Off",      "cs/key/videooff"         },
-    { "Media Pause",    "cs/key/mediapause"       },
+    { "Ton aus",        "cs/key/audiomute"        },
+    { "Video aus",      "cs/key/videooff"         },
+    { "Medien-Pause",   "cs/key/mediapause"       },
     { "Ind 1",          "cs/key/ind1"             },
     { "Ind 2",          "cs/key/ind2"             },
-    { "Clear Channels", "cs/key/clearchannels"    },
-    { "Clear All",      "cs/key/clearall"         },
-    { "Snapshot",       "cs/key/recordsnapshot"   },
-    { "Record Cue",     "cs/key/recordnextcue"    },
+    { "Kanalauswahl löschen", "cs/key/clearchannels"    },
+    { "Alles löschen",     "cs/key/clearall"         },
+    { "Snapshot speichern",      "cs/key/recordsnapshot"   },
+    { "Cue speichern",    "cs/key/recordnextcue"    },
 };
 static const int BUTTON_OPTIONS_COUNT = sizeof(BUTTON_OPTIONS) / sizeof(BUTTON_OPTIONS[0]);
 
@@ -58,6 +58,7 @@ public:
     // Konsole
     String consoleIp;
     uint16_t consolePort;
+    // Leere IP → "http://:8080"; ColorSourceAPI fragt dann nichts an
     String getBaseUrl() const {
         return "http://" + consoleIp + ":" + String(consolePort);
     }

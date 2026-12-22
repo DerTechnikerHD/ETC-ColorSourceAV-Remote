@@ -3,9 +3,17 @@
 #include <ArduinoJson.h>
 #include <WiFi.h>
 
+#ifdef UI_DEBUG
+#include "../debug/UiDebug.h"
+static const bool DEMO_MODE = true;    // Antworten aus demo_response() statt aus dem Netz
+#else
+static const bool DEMO_MODE = false;
+#endif
+
 // ── Polling-Intervalle (ms) ───────────────────────────────────
 static const uint32_t POLL_STATUS_MS   = 300;
 static const uint32_t POLL_VIEW_MS     = 150;
+static const uint32_t POLL_OFFLINE_MS  = 3000;  // Konsole nicht erreichbar: nur noch selten anfragen
 
 void ColorSourceAPI::begin(const String& baseUrl) {
     _baseUrl   = baseUrl;
@@ -24,6 +32,7 @@ void ColorSourceAPI::setBaseUrl(const String& url) {
     if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(100))) {
         _baseUrl = url;
         _patchDirty = true;
+        _probe = true;
         xSemaphoreGive(_mutex);
     }
 }
@@ -58,14 +67,23 @@ void ColorSourceAPI::apiTaskEntry(void* param) {
 void ColorSourceAPI::_runTask() {
     uint32_t lastStatus  = 0;
     uint32_t lastView    = 0;
+    uint32_t lastPatch   = 0 - POLL_OFFLINE_MS;   // erster Versuch sofort
 
+    bool probing = false;
     for (;;) {
         uint32_t now = millis();
+        if (_probe) {                 // Adresse geändert → sofort neu prüfen
+            _probe = false;
+            probing = true;
+            _connected = false;
+            lastStatus = now - POLL_OFFLINE_MS;
+        }
 
         // WiFi-Check
-        if (WiFi.status() != WL_CONNECTED) {
-            if (_connected) {
+        if (!DEMO_MODE && WiFi.status() != WL_CONNECTED) {
+            if (_connected || probing) {
                 _connected = false;
+                probing = false;
                 if (_cbConn) _cbConn(false);
             }
             vTaskDelay(pdMS_TO_TICKS(1000));
@@ -76,7 +94,8 @@ void ColorSourceAPI::_runTask() {
         _drainCmdQueue();
 
         // ── Patch einmalig laden (beim Start oder nach Reconnect) ──
-        if (_patchDirty) {
+        if (_connected && _patchDirty && now - lastPatch >= POLL_OFFLINE_MS) {
+            lastPatch = now;
             String resp;
             if (_httpGet("/cs/get/patch", resp)) {
                 _parsePatch(resp);
@@ -84,8 +103,8 @@ void ColorSourceAPI::_runTask() {
             }
         }
 
-        // ── Status (300ms) ──
-        if (now - lastStatus >= POLL_STATUS_MS) {
+        // ── Status (300ms, offline seltener) ──
+        if (now - lastStatus >= (_connected ? POLL_STATUS_MS : POLL_OFFLINE_MS)) {
             String resp;
             bool ok = _httpGet("/cs/get/status", resp);
             if (ok) {
@@ -94,18 +113,20 @@ void ColorSourceAPI::_runTask() {
                     _connected = true;
                     if (_cbConn) _cbConn(true);
                 }
-            } else if (_connected) {
+            } else if (_connected || probing) {
                 _connected = false;
                 if (_cbConn) _cbConn(false);
             }
+            probing = false;
             lastStatus = now;
         }
 
         // ── View-Daten je nach aktivem Tab (150ms) ──
-        if (now - lastView >= POLL_VIEW_MS) {
+        if (_connected && now - lastView >= POLL_VIEW_MS) {
             String resp;
             switch (_activeTab) {
                 case TAB_CHANNELS:
+                case TAB_STAGE:
                     if (_httpGet("/cs/get/channels", resp)) _parseChannels(resp);
                     break;
                 case TAB_PLAYBACKS:
@@ -127,6 +148,7 @@ void ColorSourceAPI::_runTask() {
 void ColorSourceAPI::_drainCmdQueue() {
     char buf[CMD_MAX_LEN];
     while (xQueueReceive(_cmdQueue, buf, 0) == pdTRUE) {
+        if (!_connected) continue;   // verwerfen, damit kein GO oder Blackout verspätet losgeht
         String resp;
         _httpGet(buf, resp);   // Ergebnis ignorieren
     }
@@ -135,6 +157,9 @@ void ColorSourceAPI::_drainCmdQueue() {
 // ── HTTP GET ─────────────────────────────────────────────────
 
 bool ColorSourceAPI::_httpGet(const char* path, String& response) {
+#ifdef UI_DEBUG
+    return demo_response(path, response);
+#endif
     String url;
     if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(50))) {
         url = _baseUrl;
@@ -143,12 +168,15 @@ bool ColorSourceAPI::_httpGet(const char* path, String& response) {
         return false;
     }
 
+    if (url.startsWith("http://:")) return false;   // noch keine Konsole bekannt
+
     // Pfad sauber anhängen
     if (path[0] != '/') url += '/';
     url += path;
 
     HTTPClient http;
     http.begin(url);
+    http.setConnectTimeout(1500);
     http.setTimeout(2000);
     http.addHeader("Accept", "application/json");
 
@@ -230,7 +258,9 @@ void ColorSourceAPI::_parseCueList(const String& json) {
     JsonDocument doc;
     if (deserializeJson(doc, json) != DeserializationError::Ok) return;
 
-    CueListData cl{};
+    // ~18 KB: zu groß für den Task-Stack (8 KB), deshalb PSRAM
+    static CueListData& cl = *(CueListData*)ps_calloc(1, sizeof(CueListData));
+    memset(&cl, 0, sizeof(cl));
     JsonArray arr = doc["steps"].as<JsonArray>();
     int i = 0;
     for (JsonObject step : arr) {
@@ -251,7 +281,9 @@ void ColorSourceAPI::_parsePatch(const String& json) {
     JsonDocument doc;
     if (deserializeJson(doc, json) != DeserializationError::Ok) return;
 
-    PatchData pd{};
+    // ~9 KB: zu groß für den Task-Stack (8 KB), deshalb PSRAM
+    static PatchData& pd = *(PatchData*)ps_calloc(1, sizeof(PatchData));
+    memset(&pd, 0, sizeof(pd));
     JsonArray arr = doc["devices"].as<JsonArray>();
     int i = 0;
     for (JsonObject dev : arr) {

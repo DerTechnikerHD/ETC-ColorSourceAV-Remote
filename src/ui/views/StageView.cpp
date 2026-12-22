@@ -3,7 +3,7 @@
 #include "../../api/ColorSourceAPI.h"
 #include <string.h>
 
-#define ICON_SIZE 44
+#define ICON_SIZE 56
 
 void StageView::_cell_cb(lv_event_t* e) {
     int ch = (int)(intptr_t)lv_event_get_user_data(e);
@@ -28,20 +28,20 @@ void StageView::init(lv_obj_t* parent) {
     lv_obj_set_style_pad_all(_stageCont, 0, 0);
     lv_obj_remove_flag(_stageCont, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t* lbl = lv_label_create(_root);
-    lv_label_set_text(lbl, "STAGE MAP - Warte auf Patch...");
-    lv_obj_center(lbl);
-    lv_obj_set_style_text_color(lbl, C_TEXT_DIM, 0);
+    _lblEmpty = ui_label(_root, "Der Bühnenplan erscheint, sobald die Konsole verbunden ist.", &font_m, C_TEXT_DIM);
+    lv_obj_center(_lblEmpty);
 }
 
 void StageView::updatePatch(const PatchData& data) {
     lv_obj_clean(_stageCont);
     memset(_cells, 0, sizeof(_cells));
     memset(_cellLabels, 0, sizeof(_cellLabels));
-    memset(_cellLevelBars, 0, sizeof(_cellLevelBars));
 
-    _patchCount = data.count;
-    for (int i = 0; i < data.count && i < MAX_CHANNELS; i++) {
+    memset((void*)_drawn, 0xFF, sizeof(_drawn));
+
+    _patchCount = data.count < MAX_CHANNELS ? data.count : MAX_CHANNELS;
+    lv_obj_set_hidden(_lblEmpty, _patchCount > 0);
+    for (int i = 0; i < _patchCount; i++) {
         const auto& dev = data.devices[i];
         _channelMap[i] = dev.channel;
 
@@ -55,31 +55,18 @@ void StageView::updatePatch(const PatchData& data) {
         lv_obj_set_pos(obj, x, y);
 
         lv_obj_set_style_bg_color(obj, C_SURFACE, 0);
-        lv_obj_set_style_border_color(obj, C_BORDER, 0);
-        lv_obj_set_style_border_width(obj, 1, 0);
-        lv_obj_set_style_radius(obj, 4, 0);
+        lv_obj_set_style_border_color(obj, C_BORDER_HL, 0);
+        lv_obj_set_style_border_width(obj, 2, 0);
+        lv_obj_set_style_radius(obj, LV_RADIUS_CIRCLE, 0);   // von oben gesehen: ein Lichtkegel
         lv_obj_set_style_pad_all(obj, 0, 0);
         lv_obj_add_event_cb(obj, _cell_cb, LV_EVENT_CLICKED, (void*)(intptr_t)dev.channel);
         lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
-
         _cells[i] = obj;
 
-        // Kanalnummer
-        lv_obj_t* lbl = lv_label_create(obj);
-        lv_label_set_text_fmt(lbl, "%d", dev.channel + 1);
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
-        lv_obj_set_style_text_color(lbl, C_TEXT, 0);
-        lv_obj_center(lbl);
-        _cellLabels[i] = lbl;
-
-        // Level-Balken (kleiner Streifen unten)
-        lv_obj_t* bar = lv_obj_create(obj);
-        lv_obj_set_size(bar, ICON_SIZE - 4, 4);
-        lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, -2);
-        lv_obj_set_style_bg_color(bar, C_ACCENT, 0);
-        lv_obj_set_style_border_width(bar, 0, 0);
-        lv_obj_set_style_radius(bar, 1, 0);
-        _cellLevelBars[i] = bar;
+        char buf[8];
+        snprintf(buf, sizeof(buf), "%d", dev.channel + 1);
+        _cellLabels[i] = ui_label(obj, buf, &font_l, C_TEXT);
+        lv_obj_center(_cellLabels[i]);
     }
 }
 
@@ -87,37 +74,16 @@ void StageView::update(const ChannelsData& data) {
     for (int i = 0; i < _patchCount; i++) {
         int chIdx = _channelMap[i];
         if (chIdx < 0 || chIdx >= data.count || !_cells[i]) continue;
-
         const auto& ch = data.channels[chIdx];
-        
-        // Level-Balken Breite
-        int w = (ch.level * (ICON_SIZE - 4)) / 100;
-        lv_obj_set_width(_cellLevelBars[i], w > 0 ? w : 1);
-        lv_obj_set_hidden(_cellLevelBars[i], ch.level == 0);
+        if (memcmp(&_drawn[i], &ch, sizeof(ch)) == 0) continue;
+        _drawn[i] = ch;
 
-        // Farben & Status
-        if (ch.selected) {
-            lv_obj_set_style_bg_color(_cells[i], C_HIGHLIGHT, 0);
-            lv_obj_set_style_border_color(_cells[i], C_ACCENT, 0);
-            lv_obj_set_style_border_width(_cells[i], 2, 0);
-            lv_obj_set_style_text_color(_cellLabels[i], C_ACCENT, 0);
-        } else if (ch.level > 0) {
-            lv_obj_set_style_bg_color(_cells[i], C_SURFACE2, 0);
-            lv_obj_set_style_border_color(_cells[i], C_ACCENT_DIM, 0);
-            lv_obj_set_style_border_width(_cells[i], 1, 0);
-            lv_obj_set_style_text_color(_cellLabels[i], C_TEXT, 0);
-        } else {
-            lv_obj_set_style_bg_color(_cells[i], C_SURFACE, 0);
-            lv_obj_set_style_border_color(_cells[i], C_BORDER, 0);
-            lv_obj_set_style_border_width(_cells[i], 1, 0);
-            lv_obj_set_style_text_color(_cellLabels[i], C_TEXT_DIM, 0);
-        }
-
-        // RGB-Farbe wenn vorhanden
-        if (ch.r > 20 || ch.g > 20 || ch.b > 20) {
-            lv_obj_set_style_bg_color(_cellLevelBars[i], lv_color_make(ch.r, ch.g, ch.b), 0);
-        } else {
-            lv_obj_set_style_bg_color(_cellLevelBars[i], C_ACCENT, 0);
-        }
+        // Helligkeit des Kreises = Level, Farbe = Scheinwerferfarbe
+        lv_color_t col = (ch.r > 10 || ch.g > 10 || ch.b > 10) ? lv_color_make(ch.r, ch.g, ch.b) : C_TUNGSTEN;
+        lv_color_t bg  = lv_color_mix(col, C_SURFACE, ch.level * 255 / 100);
+        lv_obj_set_style_bg_color(_cells[i], bg, 0);
+        lv_obj_set_style_text_color(_cellLabels[i], (bg.red * 77 + bg.green * 150 + bg.blue * 29) / 256 > 130 ? C_ON_ACCENT : C_TEXT, 0);
+        lv_obj_set_style_border_color(_cells[i], ch.selected ? C_ACCENT : C_BORDER_HL, 0);
+        lv_obj_set_style_border_width(_cells[i], ch.selected ? 4 : 2, 0);
     }
 }

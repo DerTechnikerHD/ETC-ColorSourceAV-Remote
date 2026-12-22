@@ -7,6 +7,7 @@ public:
     static CuesView& instance() { static CuesView i; return i; }
     void init(lv_obj_t* parent);
     void update(const CueListData& data, const StatusData& status);
+    void updateStatus(const StatusData& status);   // nur Info-Leiste + aktive Zeile
     lv_obj_t* root() { return _root; }
 private:
     CuesView() {}
