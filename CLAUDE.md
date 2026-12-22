@@ -123,7 +123,7 @@ display_y = raw_y * LCD_V_RES / _gt_ymax;
 Alle GPIO-Pins in `src/config/HardwareConfig.h`. Bei anderem Board nur diese Datei anpassen.
 
 - Fader: Pins müssen auf **ADC1** liegen (ADC2 hat WiFi-Konflikt)
-- Persistente Einstellungen (WiFi-SSID, IP, Button-Mapping) werden im NVS unter Namespace `tifetc` gespeichert (`Config.h/.cpp` via `Preferences`)
+- Persistente Einstellungen (WiFi-SSID, IP, Button-Mapping) werden im NVS unter Namespace `tifetc` gespeichert (alter Projektname, nicht ändern: sonst gehen gespeicherte Einstellungen verloren) (`Config.h/.cpp` via `Preferences`)
 - Erster Start ohne WiFi-Konfiguration → `Config::needsWifiSetup()` → automatisch `switchTab(TAB_WIFI)`
 
 ## Konsolen-API

@@ -1,4 +1,4 @@
-# TIF ETC Hardware-Fernbedienung
+# ETC ColorSource AV Remote
 
 Firmware für eine Touch-Fernbedienung der Lichtkonsole ETC ColorSource AV,
 auf dem Display-Board Guition ESP32-8048S043 (ESP32-S3, 800×480).

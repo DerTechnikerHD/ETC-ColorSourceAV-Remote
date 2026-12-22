@@ -70,7 +70,7 @@ void TAMC_GT911::read(void) {
   uint8_t bufferStatus = pointInfo >> 7 & 1;
   uint8_t proximityValid = pointInfo >> 5 & 1;
   uint8_t haveKey = pointInfo >> 4 & 1;
-  // TIFETC: Der Chip meldet nur etwa alle 13 ms. Dazwischen gilt der letzte Stand,
+  // Geändert: Der Chip meldet nur etwa alle 13 ms. Dazwischen gilt der letzte Stand,
   // sonst wirkt ein gehaltener Finger wie viele schnelle Tipps. Mehr als 5 Finger
   // gibt es nicht (gestörte Antwort) und würde hinter points[] schreiben.
   if (!bufferStatus || (pointInfo & 0xF) > 5) {

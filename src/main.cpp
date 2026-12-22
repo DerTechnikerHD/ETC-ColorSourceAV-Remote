@@ -170,7 +170,7 @@ void setup() {
     heap_caps_malloc_extmem_enable(16);
 
     Serial.begin(115200);
-    Serial.println("\n=== TIF ETC Controller ===");
+    Serial.println("\n=== ETC ColorSource AV Remote ===");
 
     // Konfiguration aus NVS laden
     Config::instance().begin();
