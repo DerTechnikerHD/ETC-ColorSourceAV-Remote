@@ -25,3 +25,8 @@ pio run --target upload
 
 Die Umgebung `debug` zeigt Demo-Daten ohne Konsole: `pio run -e debug --target upload`.
 Technische Einzelheiten stehen in `CLAUDE.md`.
+
+## Lizenz
+
+MIT, siehe `LICENSE`. Ausnahmen: `lib/TAMC_GT911` steht unter Apache 2.0,
+die Zeichen in `src/ui/fonts_umlaut.c` stammen aus Montserrat (SIL Open Font License 1.1).
