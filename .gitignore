@@ -1,0 +1,12 @@
+# PlatformIO Build & Bibliotheken
+.pio/
+
+# Hersteller-Material (361 MB, nur lokal)
+Hersteller Doku/
+
+# Lokale Einstellungen
+.claude/settings.local.json
+.vscode/
+
+# Private Fotos (nur lokal)
+BildVerh*.jpg

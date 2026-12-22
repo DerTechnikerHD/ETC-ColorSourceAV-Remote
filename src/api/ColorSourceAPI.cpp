@@ -1,0 +1,280 @@
+#include "ColorSourceAPI.h"
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
+#include <WiFi.h>
+
+// ── Polling-Intervalle (ms) ───────────────────────────────────
+static const uint32_t POLL_STATUS_MS   = 300;
+static const uint32_t POLL_VIEW_MS     = 150;
+
+void ColorSourceAPI::begin(const String& baseUrl) {
+    _baseUrl   = baseUrl;
+    _cmdQueue  = xQueueCreate(CMD_QUEUE_DEPTH, CMD_MAX_LEN);
+    _mutex     = xSemaphoreCreateMutex();
+    _patchDirty = true;
+
+    xTaskCreatePinnedToCore(
+        apiTaskEntry, "APITask",
+        8192, this,
+        3, nullptr, 0   // Core 0, Priorität 3
+    );
+}
+
+void ColorSourceAPI::setBaseUrl(const String& url) {
+    if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(100))) {
+        _baseUrl = url;
+        _patchDirty = true;
+        xSemaphoreGive(_mutex);
+    }
+}
+
+void ColorSourceAPI::setActiveTab(ActiveTab tab) {
+    _activeTab = tab;
+}
+
+void ColorSourceAPI::sendCmd(const char* path) {
+    if (!_cmdQueue) return;
+    char buf[CMD_MAX_LEN];
+    strncpy(buf, path, sizeof(buf) - 1);
+    buf[sizeof(buf) - 1] = '\0';
+    xQueueSend(_cmdQueue, buf, 0);   // non-blocking: verwerfen wenn voll
+}
+
+void ColorSourceAPI::sendCmdFmt(const char* fmt, ...) {
+    char buf[CMD_MAX_LEN];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+    sendCmd(buf);
+}
+
+// ── API-Task (läuft endlos auf Core 0) ───────────────────────
+
+void ColorSourceAPI::apiTaskEntry(void* param) {
+    static_cast<ColorSourceAPI*>(param)->_runTask();
+}
+
+void ColorSourceAPI::_runTask() {
+    uint32_t lastStatus  = 0;
+    uint32_t lastView    = 0;
+
+    for (;;) {
+        uint32_t now = millis();
+
+        // WiFi-Check
+        if (WiFi.status() != WL_CONNECTED) {
+            if (_connected) {
+                _connected = false;
+                if (_cbConn) _cbConn(false);
+            }
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            continue;
+        }
+
+        // ── Command-Queue leeren ──
+        _drainCmdQueue();
+
+        // ── Patch einmalig laden (beim Start oder nach Reconnect) ──
+        if (_patchDirty) {
+            String resp;
+            if (_httpGet("/cs/get/patch", resp)) {
+                _parsePatch(resp);
+                _patchDirty = false;
+            }
+        }
+
+        // ── Status (300ms) ──
+        if (now - lastStatus >= POLL_STATUS_MS) {
+            String resp;
+            bool ok = _httpGet("/cs/get/status", resp);
+            if (ok) {
+                _parseStatus(resp);
+                if (!_connected) {
+                    _connected = true;
+                    if (_cbConn) _cbConn(true);
+                }
+            } else if (_connected) {
+                _connected = false;
+                if (_cbConn) _cbConn(false);
+            }
+            lastStatus = now;
+        }
+
+        // ── View-Daten je nach aktivem Tab (150ms) ──
+        if (now - lastView >= POLL_VIEW_MS) {
+            String resp;
+            switch (_activeTab) {
+                case TAB_CHANNELS:
+                    if (_httpGet("/cs/get/channels", resp)) _parseChannels(resp);
+                    break;
+                case TAB_PLAYBACKS:
+                    if (_httpGet("/cs/get/playbacks", resp)) _parsePlaybacks(resp);
+                    break;
+                case TAB_CUES:
+                    if (_httpGet("/cs/get/cueList", resp)) _parseCueList(resp);
+                    break;
+                default:
+                    break;   // Patch/Settings: kein View-Polling nötig
+            }
+            lastView = now;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+void ColorSourceAPI::_drainCmdQueue() {
+    char buf[CMD_MAX_LEN];
+    while (xQueueReceive(_cmdQueue, buf, 0) == pdTRUE) {
+        String resp;
+        _httpGet(buf, resp);   // Ergebnis ignorieren
+    }
+}
+
+// ── HTTP GET ─────────────────────────────────────────────────
+
+bool ColorSourceAPI::_httpGet(const char* path, String& response) {
+    String url;
+    if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(50))) {
+        url = _baseUrl;
+        xSemaphoreGive(_mutex);
+    } else {
+        return false;
+    }
+
+    // Pfad sauber anhängen
+    if (path[0] != '/') url += '/';
+    url += path;
+
+    HTTPClient http;
+    http.begin(url);
+    http.setTimeout(2000);
+    http.addHeader("Accept", "application/json");
+
+    int code = http.GET();
+    if (code == 200) {
+        response = http.getString();
+        http.end();
+        return true;
+    }
+    http.end();
+    return false;
+}
+
+// ── JSON-Parser ───────────────────────────────────────────────
+
+void ColorSourceAPI::_parseStatus(const String& json) {
+    JsonDocument doc;
+    if (deserializeJson(doc, json) != DeserializationError::Ok) return;
+
+    StatusData s{};
+    strlcpy(s.fileName,   doc["fileName"]   | "", sizeof(s.fileName));
+    strlcpy(s.activeCue,  doc["activeCue"]  | "", sizeof(s.activeCue));
+    strlcpy(s.pendingCue, doc["pendingCue"] | "", sizeof(s.pendingCue));
+    s.blackout    = doc["blackout"]    | false;
+    s.audioMuted  = doc["audioMuted"]  | false;
+    s.videoOff    = doc["videoOff"]    | false;
+    s.mediaPaused = doc["mediaPaused"] | false;
+    s.ind1        = doc["ind1"]        | false;
+    s.ind2        = doc["ind2"]        | false;
+    s.sleeping    = doc["sleeping"]    | false;
+    s.nextCue     = doc["nextCue"]     | 0;
+    s.page        = doc["page"]        | 0;
+
+    if (_cbStatus) _cbStatus(s);
+}
+
+void ColorSourceAPI::_parseChannels(const String& json) {
+    JsonDocument doc;
+    if (deserializeJson(doc, json) != DeserializationError::Ok) return;
+
+    ChannelsData cd{};
+    JsonArray arr = doc["channels"].as<JsonArray>();
+    for (JsonObject ch : arr) {
+        int idx = ch["channel"] | -1;
+        if (idx < 0 || idx >= MAX_CHANNELS) continue;
+        cd.channels[idx].channel  = idx;
+        cd.channels[idx].level    = ch["level"] | 0;
+        cd.channels[idx].r        = ch["r"]     | 0;
+        cd.channels[idx].g        = ch["g"]     | 0;
+        cd.channels[idx].b        = ch["b"]     | 0;
+        cd.channels[idx].selected = ch["selected"] | false;
+        if (idx + 1 > cd.count) cd.count = idx + 1;
+    }
+
+    if (_cbChannels) _cbChannels(cd);
+}
+
+void ColorSourceAPI::_parsePlaybacks(const String& json) {
+    JsonDocument doc;
+    if (deserializeJson(doc, json) != DeserializationError::Ok) return;
+
+    PlaybacksData pd{};
+    pd.playbackPage = doc["playbackPage"] | 1;
+    JsonArray arr = doc["playbacks"].as<JsonArray>();
+    int i = 0;
+    for (JsonObject pb : arr) {
+        if (i >= MAX_PLAYBACKS) break;
+        pd.playbacks[i].level        = pb["level"]        | 0;
+        pd.playbacks[i].contentFlags = pb["contentFlags"] | 0;
+        strlcpy(pd.playbacks[i].text, pb["text"] | "", sizeof(pd.playbacks[i].text));
+        i++;
+    }
+    pd.count = i;
+
+    if (_cbPlaybacks) _cbPlaybacks(pd);
+}
+
+void ColorSourceAPI::_parseCueList(const String& json) {
+    JsonDocument doc;
+    if (deserializeJson(doc, json) != DeserializationError::Ok) return;
+
+    CueListData cl{};
+    JsonArray arr = doc["steps"].as<JsonArray>();
+    int i = 0;
+    for (JsonObject step : arr) {
+        if (i >= MAX_CUE_STEPS) break;
+        strlcpy(cl.steps[i].cue,        step["cue"]        | "", sizeof(cl.steps[i].cue));
+        strlcpy(cl.steps[i].text,       step["text"]       | "", sizeof(cl.steps[i].text));
+        strlcpy(cl.steps[i].inTime,     step["inTime"]     | "", sizeof(cl.steps[i].inTime));
+        strlcpy(cl.steps[i].outTime,    step["outTime"]    | "", sizeof(cl.steps[i].outTime));
+        strlcpy(cl.steps[i].followTime, step["followTime"] | "", sizeof(cl.steps[i].followTime));
+        i++;
+    }
+    cl.count = i;
+
+    if (_cbCueList) _cbCueList(cl);
+}
+
+void ColorSourceAPI::_parsePatch(const String& json) {
+    JsonDocument doc;
+    if (deserializeJson(doc, json) != DeserializationError::Ok) return;
+
+    PatchData pd{};
+    JsonArray arr = doc["devices"].as<JsonArray>();
+    int i = 0;
+    for (JsonObject dev : arr) {
+        if (i >= MAX_DEVICES) break;
+        pd.devices[i].channel   = dev["channel"]   | 0;
+        pd.devices[i].dmx       = dev["dmx"]       | 0;
+        pd.devices[i].space     = dev["space"]      | 1;
+        pd.devices[i].footprint = dev["footprint"]  | 1;
+        pd.devices[i].zone      = dev["zone"]       | 0;
+        pd.devices[i].x         = dev["x"]          | 0.0f;
+        pd.devices[i].y         = dev["y"]          | 0.0f;
+        strlcpy(pd.devices[i].manufacturer, dev["manufacturer"] | "", sizeof(pd.devices[i].manufacturer));
+        strlcpy(pd.devices[i].model,        dev["model"]        | "", sizeof(pd.devices[i].model));
+
+        // Moving Light erkennen (für kontextsensitive Encoder-Steuerung)
+        String model = String(pd.devices[i].model);
+        model.toLowerCase();
+        pd.devices[i].hasPanTilt = (pd.devices[i].footprint >= 8) &&
+            (model.indexOf("moving") >= 0 || model.indexOf("beam") >= 0 ||
+             model.indexOf("spot")   >= 0 || model.indexOf("wash") >= 0);
+        i++;
+    }
+    pd.count = i;
+
+    if (_cbPatch) _cbPatch(pd);
+}

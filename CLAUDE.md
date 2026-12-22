@@ -1,0 +1,104 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Projekt
+
+ESP32-S3 Firmware für eine Hardware-Fernbedienung der ETC ColorSource AV Beleuchtungskonsole.
+Display: 800×480 TFT (ESP32-8048S043 / Guition), LVGL 9.x UI.
+
+## Build & Flash
+
+```bash
+~/.local/bin/pio run                          # kompilieren
+~/.local/bin/pio run --target upload          # flashen (Monitor vorher schließen!)
+~/.local/bin/pio device monitor --baud 115200 # Serial Monitor
+```
+
+**Wichtig:** Monitor und Upload teilen sich `/dev/ttyUSB0`. Immer erst Monitor mit Ctrl+C schließen, dann flashen.
+
+## Architektur
+
+### FreeRTOS-Tasks
+
+| Task | Core | Prio | Aufgabe |
+|------|------|------|---------|
+| `UITask` | 1 | 5 | LVGL `lv_timer_handler()` + `lv_indev_read()` alle 5ms |
+| `APITask` | 0 | 3 | HTTP-Polling (150ms aktive View, 300ms Status), Command-Queue |
+| `HWInputTask` | 0 | 4 | Encoder, Fader-ADC, Button-Debounce |
+
+**LVGL-Regel:** Alle LVGL-Objekte dürfen **nur aus UITask (Core 1)** angefasst werden. API-Callbacks und HWInput-Callbacks laufen auf Core 0 und müssen `lv_async_call()` verwenden.
+
+### Daten-Flow (Core 0 → Core 1)
+
+```
+ColorSourceAPI (Core 0)
+  → ruft Callback in main.cpp auf (z.B. onChannels)
+  → Daten in statischen Puffer kopieren
+  → lv_async_call([](void*){ View::instance().update(buf); }, nullptr)
+      → UITask führt Lambda beim nächsten lv_timer_handler() aus
+          → View aktualisiert LVGL-Objekte
+```
+
+Alle Callbacks in `main.cpp` folgen diesem Muster. Kein direktes LVGL-Schreiben außerhalb von `lv_async_call`.
+
+### API-Polling
+
+`ColorSourceAPI::setActiveTab(tab)` schaltet das Polling um — nur der aktive Tab wird mit 150ms gepollt, alles andere mit 300ms oder gar nicht. `MainLayout::switchTab()` ruft `setActiveTab()` automatisch auf.
+
+### View-Switching
+
+`MainLayout::switchTab(ActiveTab)` in `MainLayout.cpp`:
+1. Tab-Button-Styling aktualisieren
+2. Alle View-Roots per `lv_obj_add_flag(LV_OBJ_FLAG_HIDDEN)` / `lv_obj_remove_flag()` umschalten
+
+Jede View ist ein Singleton mit `root()` → zeigt den `lv_obj_t*` Top-Level-Container (Kind von `_content`). Views werden alle in `MainLayout::build()` initialisiert und liegen immer im Speicher; nur Sichtbarkeit wechselt.
+
+## Hardware-Eigenheiten (Guition ESP32-8048S043)
+
+### Serial / USB
+`-DARDUINO_USB_CDC_ON_BOOT=0` in `platformio.ini` — **nicht auf 1 ändern**. Sonst geht `Serial.println()` an `/dev/ttyACM0` statt `/dev/ttyUSB0`.
+
+### GT911 Touch
+
+Library: `lib/TAMC_GT911/` (lokale Kopie, nicht über `lib_deps`).
+
+**Koordinaten-Bug:** Die Library schreibt beim `begin()` eine fehlerhafte Konfiguration (Bug in `calculateChecksum()`: uninitialisierte Variable). Der Chip behält den Werks-Range **0–480 × 0–272** statt 800×480. `_initTouch()` liest `X_max`/`Y_max` aus dem Chip aus und `_lvgl_touch_cb()` skaliert manuell:
+```cpp
+display_x = raw_x * LCD_H_RES / _gt_xmax;
+display_y = raw_y * LCD_V_RES / _gt_ymax;
+```
+
+**Multi-Click:** GT911 meldet ~75 Hz, wir pollen alle 5ms → `isTouched` wechselt schnell zwischen `true`/`false` → viele CLICKED-Events pro Tap. Workaround: 250ms-Debounce im jeweiligen Event-Callback. Bereits in `_tab_cb` (MainLayout.cpp) implementiert.
+
+**I2C-Recovery:** `_i2c_bus_recover()` (9× SCL-Toggle) muss **vor** `_ts.begin()` aufgerufen werden — I2C-Bus kann nach Power-On klemmen.
+
+### LVGL v9 (Migrationspatzer gegenüber v8)
+
+- **Tick-Quelle (KRITISCH):** `LV_TICK_CUSTOM` in `lv_conf.h` ist v8-Erbe und wird in v9 **ignoriert**. Pflicht: nach `lv_init()` aufrufen:
+  ```cpp
+  lv_tick_set_cb([]() -> uint32_t { return millis(); });
+  ```
+  Fehlt das → Display rendert genau einen Frame, dann Einfrieren (Touch läuft weiter).
+
+- **`lv_obj_set_hidden()` existiert nicht in v9.** Kompatibilitäts-Wrapper in `Theme.h`; intern: `lv_obj_add_flag` / `lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN)`.
+
+- `lv_indev_set_display(indev, disp)` ist in v9 Pflicht.
+
+- LVGL-Render-Buffer: max. **2 × 16 KB** im internen SRAM (`MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA`). Größere Werte → `heap_caps_malloc` schlägt still fehl → schwarzer Bildschirm.
+
+- Scroll-Limit auf **70px** setzen — höher als die ~50px X-Koordinaten-Quantisierung dieses Boards.
+
+## Pins & Konfiguration
+
+Alle GPIO-Pins in `src/config/HardwareConfig.h`. Bei anderem Board nur diese Datei anpassen.
+
+- Fader: Pins müssen auf **ADC1** liegen (ADC2 hat WiFi-Konflikt)
+- Persistente Einstellungen (WiFi-SSID, IP, Button-Mapping) werden im NVS unter Namespace `tifetc` gespeichert (`Config.h/.cpp` via `Preferences`)
+- Erster Start ohne WiFi-Konfiguration → `Config::needsWifiSetup()` → automatisch `switchTab(TAB_WIFI)`
+
+## Konsolen-API
+
+HTTP GET, kein Auth, kein Body. Level-Skalen: Kanäle 0–100 (%), Playbacks 0–255. Kanalnummern: 0-basiert intern, **1-basiert** in der API.
+
+Vollständige Referenz: Skill `colorsource-console` in Claude Code.

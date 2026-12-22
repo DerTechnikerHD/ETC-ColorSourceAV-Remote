@@ -1,0 +1,5 @@
+# Verhindert Display-Flackern bei RGB-Panel + PSRAM-Framebuffer:
+# Code und Read-Only-Daten werden in PSRAM vorgehalten →
+# Flash-Zugriffe blockieren nicht mehr den PSRAM-DMA des RGB-Controllers.
+CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y
+CONFIG_SPIRAM_RODATA=y
