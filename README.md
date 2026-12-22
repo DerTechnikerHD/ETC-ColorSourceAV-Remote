@@ -3,6 +3,10 @@
 Firmware für eine Touch-Fernbedienung der Lichtkonsole ETC ColorSource AV,
 auf dem Display-Board Guition ESP32-8048S043 (ESP32-S3, 800×480).
 
+![Konzeptzeichnung: Display, vier Tasten, Fader für die Helligkeit und zwei Drehregler für Pan und Tilt](docs/bilder/konzept.png)
+
+*Konzeptzeichnung, nicht maßstäblich. Gebaut ist bisher das Display, die Lage der Drehregler ist ein Vorschlag.*
+
 > **Ungetestete Vorabversion.** Die Firmware lief noch nie an einer echten Konsole,
 > nur mit Demo-Daten. Bitte nicht in einer Vorstellung einsetzen.
 
@@ -13,7 +17,45 @@ auf dem Display-Board Guition ESP32-8048S043 (ESP32-S3, 800×480).
 | Automatische Konsolensuche | läuft im WLAN, Fund einer echten Konsole ungetestet |
 | Taster, Encoder, Fader | noch nicht angeschlossen, ungetestet |
 
-Inoffizielles Projekt, nicht von ETC.
+## Oberfläche
+
+| Kanäle | Bühnenplan |
+|:---:|:---:|
+| ![Kanäle in ihrer Lichtfarbe mit Helligkeit](docs/bilder/kanaele.png) | ![Scheinwerfer an ihrem Platz auf der Bühne](docs/bilder/buehne.png) |
+| **Playbacks** | **Cues** |
+| ![Playbacks mit Starttaste und Pegel](docs/bilder/playbacks.png) | ![Cue-Liste mit GO, Zurück und Pause](docs/bilder/cues.png) |
+
+- Jeder Kanal leuchtet in der Farbe und Helligkeit seines Scheinwerfers
+- Blackout, Ton aus, Video aus und Pause sind auf jeder Seite erreichbar
+- Findet die Konsole selbst im WLAN
+- Was die Tasten am Gehäuse auslösen, lässt sich in den Einstellungen wählen
+
+<img src="docs/bilder/tasten.png" width="50%" alt="Einstellungen: Belegung der Tasten">
+
+Die Bilder zeigen Demo-Daten.
+
+## Geplanter Anschluss der Bedienteile
+
+![Anschlussplan: Drehregler direkt am Board, Tasten über MCP23017 und Fader über ADS1115 am I²C-Bus](docs/bilder/anschluss.png)
+
+Die freien Pins reichen nicht für alle Teile. Tasten und Fader hängen deshalb an zwei kleinen
+Modulen, die sich den I²C-Bus mit dem Touch teilen.
+
+| Bauteil | Anzahl | Wofür |
+|---|---|---|
+| Guition ESP32-8048S043 (kapazitiver Touch) | 1 | Display und Steuerung |
+| Drehencoder | 2 | Pan und Tilt |
+| Taster | 4 | Kanal zurück und vor, Auswahl löschen, Blackout |
+| Schiebepoti, linear, 10 kΩ | 1 | Helligkeit |
+| MCP23017-Modul | 1 | liest die Taster |
+| ADS1115-Modul | 1 | liest den Fader |
+
+**Noch nicht nachgebaut.** Der Plan beruht auf dem Schaltplan der 5-Zoll-Version des Boards, die
+Pins vor dem Löten bitte nachmessen. Die Firmware unterstützt die beiden Module und „Kanal zurück
+und vor“ noch nicht, sie erwartet derzeit zwei Taster direkt an IO10 und IO18.
+
+Inoffizielles Projekt, nicht von ETC. Passend dazu gibt es eine
+[Android-App](https://github.com/DerTechnikerHD/ETC-ColorSourceAV-Android-APP).
 
 ## Bauen und aufspielen
 
@@ -25,6 +67,8 @@ pio run --target upload
 
 Die Umgebung `debug` zeigt Demo-Daten ohne Konsole: `pio run -e debug --target upload`.
 Technische Einzelheiten stehen in `CLAUDE.md`.
+
+Die Zeichnungen liegen zum Bearbeiten als SVG in `docs/zeichnungen`.
 
 ## Lizenz
 

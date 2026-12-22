@@ -87,7 +87,7 @@ bool demo_response(const char* path, String& out) {
     if (s_offline) return false;
     char b[256];
     if (strstr(path, "get/status")) {
-        out = "{\"fileName\":\"Frühlingskonzert Weißensee\",\"activeCue\":\"3\",\"pendingCue\":\"4\","
+        out = "{\"fileName\":\"Frühlingskonzert (Demo)\",\"activeCue\":\"3\",\"pendingCue\":\"4\","
               "\"blackout\":false,\"audioMuted\":true,\"videoOff\":false,\"mediaPaused\":false}";
     } else if (strstr(path, "get/channels")) {
         out = "{\"channels\":[";

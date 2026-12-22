@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1080" font-family="Montserrat, sans-serif">
+<rect width="1800" height="1080" rx="36" fill="#e9ebee"/>
+<g fill="none" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M720 250H1240" stroke="#c77700"/><path d="M720 290H1240" stroke="#c77700"/>
+ <path d="M720 330H1010V440H1240" stroke="#1c7a43"/><path d="M720 480H1240" stroke="#1c7a43"/>
+ <path d="M720 600H1240" stroke="#2766c4"/><path d="M720 640H1240" stroke="#2766c4"/>
+ <path d="M1120 600V800H1240M1080 640V840H1240" stroke="#2766c4"/>
+ <path d="M720 890H960V690H1240M960 890H1240" stroke="#c23a2e"/>
+ <path d="M720 940H1000V730H1240M1000 940H1240" stroke="#33383f"/>
+</g>
+<g fill="#2766c4"><circle cx="1120" cy="600" r="10"/><circle cx="1080" cy="640" r="10"/></g><circle cx="960" cy="890" r="10" fill="#c23a2e"/><circle cx="1000" cy="940" r="10" fill="#33383f"/>
+<rect x="80" y="100" width="640" height="890" rx="24" fill="#20242a"/>
+<g fill="#f1f2f4"><text x="120" y="164" font-size="34">Display-Board</text><text x="120" y="200" font-size="23" fill="#aab1bc">Guition ESP32-8048S043</text></g>
+<g fill="#2f343c" stroke="#4c5460" stroke-width="2"><rect x="400" y="222" width="320" height="136" rx="8"/><rect x="400" y="452" width="320" height="216" rx="8"/><rect x="400" y="862" width="320" height="106" rx="8"/></g>
+<g font-size="24" fill="#aab1bc"><text x="120" y="298">Stecker SPI</text><text x="120" y="548">Stecker</text><text x="120" y="580">UART1 / USB</text><text x="120" y="908">4-poliger</text><text x="120" y="940">Stecker</text></g>
+<g font-size="25" fill="#f1f2f4" text-anchor="end"><text x="700" y="259">IO11</text><text x="700" y="299">IO12</text><text x="700" y="339">IO13</text><text x="700" y="489">IO17</text><text x="700" y="609">IO19 (SDA)</text><text x="700" y="649">IO20 (SCL)</text><text x="700" y="899">3,3 V</text><text x="700" y="949">GND</text></g>
+<g fill="#fff" stroke="#4c5460" stroke-width="2.5"><rect x="1240" y="212" width="480" height="116" rx="14"/><rect x="1240" y="402" width="480" height="116" rx="14"/><rect x="1240" y="568" width="480" height="184" rx="14"/><rect x="1240" y="776" width="480" height="190" rx="14"/></g>
+<g font-size="30" fill="#15171b"><text x="1390" y="262">Drehregler Pan</text><text x="1390" y="452">Drehregler Tilt</text><text x="1390" y="640">MCP23017</text><text x="1390" y="850">ADS1115</text></g>
+<g font-size="22" fill="#59616d"><text x="1390" y="296">Encoder, A und B</text><text x="1390" y="486">Encoder, A und B</text><text x="1390" y="674">liest die vier Tasten</text><text x="1390" y="704">Adresse 0x20</text><text x="1390" y="884">liest den Fader (Poti)</text><text x="1390" y="914">Adresse 0x48</text></g>
+<g font-size="22" fill="#33383f"><text x="1262" y="258">A</text><text x="1262" y="298">B</text><text x="1262" y="448">A</text><text x="1262" y="488">B</text><text x="1262" y="608">SDA</text><text x="1262" y="648">SCL</text><text x="1262" y="698">3,3 V</text><text x="1262" y="738">GND</text><text x="1262" y="808">SDA</text><text x="1262" y="848">SCL</text><text x="1262" y="898">3,3 V</text><text x="1262" y="948">GND</text></g>
+<text x="80" y="1044" font-size="22" fill="#59616d">Nicht gezeichnet: GND an den Drehreglern und Tasten, 3,3 V und GND am Fader. Die SD-Karte bleibt draußen, sie teilt sich Pins mit den Drehreglern.</text>
+</svg>
