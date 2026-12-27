@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETC ColorSource AV Remote zum Ausprobieren</title>
+<meta name="description" content="Die Oberfläche der Fernbedienung für die Lichtkonsole ETC ColorSource AV, im Browser bedienbar. Demo ohne echte Konsole.">
+<meta name="theme-color" content="#15171b">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='5' fill='%2315171b'/><path d='M9 4h6v4H9zM9.500 10h5L20 20H4z' fill='%23ffb21a'/></svg>">
+<link rel="stylesheet" href="demo/style.css">
+</head>
+<body>
+<header>
+  <h1>ETC ColorSource AV Remote</h1>
+  <p data-de="Probier die Fernbedienung aus. Hier läuft ihre echte Oberfläche, nur das Pult ist nachgestellt." data-en="Try the remote. This is its real interface, only the console is simulated."></p>
+  <div class="lang" role="group" aria-label="Sprache / Language">
+    <button type="button" data-lang="de" lang="de">Deutsch</button><button type="button" data-lang="en" lang="en">English</button>
+  </div>
+</header>
+<main>
+  <section class="case" data-de-label="Fernbedienung" data-en-label="Remote">
+    <div class="screen">
+      <canvas id="display" width="800" height="480" role="img" data-de-label="Touch-Display der Fernbedienung" data-en-label="Touch display of the remote"></canvas>
+      <p id="loading" role="status" data-de="Oberfläche wird geladen …" data-en="Loading the interface …"></p>
+    </div>
+    <div class="controls">
+      <div class="keys" id="keys"></div>
+      <div class="knobs">
+        <div class="knob"><div class="wheel" data-axis="0" role="slider" tabindex="0" aria-label="Pan" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><i></i></div><span>PAN</span></div>
+        <div class="knob"><div class="wheel" data-axis="1" role="slider" tabindex="0" aria-label="Tilt" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><i></i></div><span>TILT</span></div>
+      </div>
+      <div class="dim"><span>DIM</span><div class="fader" id="fader" role="slider" tabindex="0" aria-orientation="vertical" aria-label="DIM" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70"><i></i></div></div>
+    </div>
+  </section>
+  <section class="view">
+    <canvas id="stage" role="img" data-de-label="Nachgestellte Bühne mit 24 Scheinwerfern" data-en-label="Simulated stage with 24 lights"></canvas>
+    <ul class="tips">
+      <li data-de="<b>GO</b> startet die nächste Lichtstimmung." data-en="<b>GO</b> starts the next cue."></li>
+      <li data-de="Kanal <b>4</b> ist gewählt und beweglich: Dreh an <b>PAN</b> und <b>TILT</b>." data-en="Channel <b>4</b> is selected and moves: turn <b>PAN</b> and <b>TILT</b>."></li>
+      <li data-de="<b>DIM</b> regelt den gewählten Kanal, solange die Seite Kanäle offen ist." data-en="<b>DIM</b> sets the selected channel while the Channels page is open."></li>
+      <li data-de="Die vier Tasten belegst du unter Einstellungen, Tasten." data-en="Assign the four buttons under Settings, Buttons."></li>
+    </ul>
+    <h2 data-de="Das sendet die Fernbedienung ans Pult" data-en="What the remote sends to the console"></h2>
+    <ol id="log" aria-live="off"></ol>
+  </section>
+</main>
+<footer>
+  <p data-de="Alles läuft nur in deinem Browser: keine echte Konsole, kein echtes WLAN, nichts wird gesendet oder gespeichert. Bitte trotzdem kein echtes Passwort eintippen. Tasten, Fader und Drehregler sind geplant, gebaut ist bisher das Display." data-en="Everything runs in your browser only: no real console, no real Wi-Fi, nothing is sent or stored. Please do not type a real password anyway. Buttons, fader and knobs are planned, only the display has been built so far."></p>
+  <p><span data-de="Inoffizielles Projekt, nicht von ETC. Noch nie an einer echten Konsole getestet." data-en="Unofficial project, not by ETC. Never tested with a real console yet."></span>
+  <a href="https://github.com/DerTechnikerHD/ETC-ColorSourceAV-Remote" data-de="Quellcode" data-en="Source code"></a>
+  <a href="https://github.com/DerTechnikerHD/ETC-ColorSourceAV-Android-APP" data-de="Android-App" data-en="Android app"></a>
+  <a href="demo/Lizenzen.txt" data-de="Lizenzen" data-en="Licenses"></a>
+  <a href="demo/Montserrat-Lizenz.txt" data-de="Schriftlizenz" data-en="Font license"></a></p>
+</footer>
+<script src="demo/ui.js"></script>
+<script type="module" src="demo/page.js"></script>
+</body>
+</html>

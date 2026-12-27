@@ -5,6 +5,8 @@ auf dem Display-Board Guition ESP32-8048S043 (ESP32-S3, 800×480).
 
 ![Konzeptzeichnung: Display, vier Tasten, Fader für die Helligkeit und zwei Drehregler für Pan und Tilt](docs/bilder/konzept.png)
 
+**[Im Browser ausprobieren](https://dertechnikerhd.github.io/ETC-ColorSourceAV-Remote/)**: die echte Oberfläche mit nachgestellter Konsole, ohne Hardware.
+
 *Konzeptzeichnung, nicht maßstäblich. Gebaut ist bisher das Display, die Lage der Drehregler ist ein Vorschlag.*
 
 > **Ungetestete Vorabversion.** Die Firmware lief noch nie an einer echten Konsole,
@@ -71,7 +73,10 @@ Technische Einzelheiten stehen in `CLAUDE.md`.
 
 Die Zeichnungen liegen zum Bearbeiten als SVG in `docs/zeichnungen`.
 
+Die Browser-Demo in `docs/` baut `web/build.sh` aus demselben Quellcode (braucht [Emscripten](https://emscripten.org)).
+
 ## Lizenz
 
 MIT, siehe `LICENSE`. Ausnahmen: `lib/TAMC_GT911` steht unter Apache 2.0,
 die Zeichen in `src/ui/fonts_umlaut.c` stammen aus Montserrat (SIL Open Font License 1.1).
+Lizenzen der Browser-Demo: `docs/demo/Lizenzen.txt` und `docs/demo/Montserrat-Lizenz.txt`.

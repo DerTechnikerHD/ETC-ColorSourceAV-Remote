@@ -26,6 +26,8 @@ Serielle Befehle (`src/debug/UiDebug.h`): `t0–6` Tab, `p0–4` Einstellungssei
 
 **Wichtig:** Monitor und Upload teilen sich `/dev/ttyUSB0`. Immer erst Monitor mit Ctrl+C schließen, dann flashen.
 
+**Browser-Demo:** `web/build.sh` übersetzt `src/` unverändert mit Emscripten (`~/emsdk`) nach `docs/demo/ui.js` und `ui.wasm`. Nach Änderungen an der Oberfläche neu bauen. `web/shim/` stellt Arduino, FreeRTOS und WLAN nach, `web/runtime.cpp` ersetzt Display, Touch und Bedienteile, `docs/demo/console.js` ist die nachgestellte Konsole. Ansehen: `python3 -m http.server 8765 --bind 127.0.0.1 --directory docs`. Exportierte Funktionen, die Tasks wechseln (`ui_tick`), können keinen Wert zurückgeben.
+
 ## Architektur
 
 ### FreeRTOS-Tasks

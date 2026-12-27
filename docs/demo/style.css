@@ -1,0 +1,75 @@
+@font-face { font-family: Montserrat; src: url(montserrat.ttf); font-weight: 100 900; font-display: swap; }
+:root {
+  --housing: #15171b; --surface: #20242a; --key: #2f343c; --line: #363c45; --strong: #4c5460;
+  --amber: #ffb21a; --print: #e2b04a; --text: #f1f2f4; --dim: #aab1bc;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { background: #0b0c0f; color: var(--text); font: 16px/1.5 Montserrat, system-ui, sans-serif; padding: 24px clamp(12px, 3vw, 48px) 32px; }
+header, main, footer { max-width: 1400px; margin-inline: auto; }
+header { display: grid; grid-template-columns: 1fr auto; gap: 4px 24px; align-items: center; margin-bottom: 24px; }
+h1 { font-size: clamp(22px, 2.6vw, 32px); font-weight: 600; line-height: 1.2; text-wrap: balance; }
+header p { grid-column: 1; color: var(--dim); max-width: 70ch; }
+.lang { grid-column: 2; grid-row: 1 / 3; display: flex; gap: 4px; }
+.lang button { font: inherit; font-size: 15px; color: var(--text); background: var(--key); border: 0; border-radius: 6px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+.lang button[aria-pressed=true] { background: var(--amber); color: #1a1203; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+
+main { display: grid; grid-template-columns: minmax(0, 640px) minmax(0, 1fr); gap: 32px; align-items: start; }
+
+/* Gehäuse wie auf der Konzeptzeichnung */
+.case { background: linear-gradient(135deg, #34383f, #1b1e22); border: 2px solid #050608; border-radius: 28px; padding: 26px; box-shadow: inset 0 1px 0 #ffffff1c, 0 24px 50px #000a; user-select: none; -webkit-user-select: none; }
+.screen { position: relative; background: #08090b; border: 1px solid var(--strong); border-radius: 8px; padding: 10px; }
+#display { display: block; width: 100%; aspect-ratio: 5 / 3; touch-action: none; cursor: pointer; border-radius: 2px; }
+#loading { position: absolute; inset: 0; background: #08090b; border-radius: 8px; display: grid; place-items: center; color: var(--dim); }
+.controls { display: grid; grid-template: "keys dim" auto "knobs dim" auto / minmax(0, 1fr) 92px; gap: 18px 14px; margin-top: 20px; }
+.keys { grid-area: keys; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.keys button { font: inherit; background: none; border: 0; color: var(--print); padding: 0; cursor: pointer; display: grid; grid-template-rows: 36px auto; justify-items: center; gap: 6px; border-radius: 8px; touch-action: manipulation; }
+.keys span { font-size: 13px; line-height: 1.25; align-self: end; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
+.keys i { width: min(72px, 100% - 10px); aspect-ratio: 1; border-radius: 9px; background: linear-gradient(#4a5059, #2a2e34); box-shadow: 0 0 0 5px #0c0d0f, inset 0 1px 0 #ffffff30; margin: 5px; }
+.keys button:active i { background: linear-gradient(#2a2e34, #3a4048); box-shadow: 0 0 0 5px #0c0d0f, inset 0 3px 6px #0009; }
+.knobs { grid-area: knobs; display: flex; justify-content: space-around; }
+.knob { display: grid; justify-items: center; gap: 8px; color: var(--print); font-size: 15px; letter-spacing: .06em; }
+.wheel { --a: 0deg; width: clamp(112px, 24vw, 142px); aspect-ratio: 1; border-radius: 50%; touch-action: none; cursor: grab; position: relative; rotate: var(--a);
+  background: radial-gradient(circle, #2d3138 0 56%, transparent 57%), repeating-conic-gradient(#14161a 0 4deg, #59616d 4deg 7.5deg); border: 5px solid #0c0d0f; }
+.wheel:active { cursor: grabbing; }
+.wheel i { position: absolute; width: 19%; aspect-ratio: 1; left: 40.5%; top: 25%; border: 2px solid var(--amber); border-radius: 50%; background: var(--housing); }
+.dim { grid-area: dim; display: grid; grid-template-rows: 36px 1fr; justify-items: center; gap: 6px; color: var(--print); font-size: 15px; letter-spacing: .06em; }
+.dim span { align-self: end; }
+.fader { --v: .7; width: 72px; min-height: 230px; position: relative; touch-action: none; cursor: ns-resize; border-radius: 8px;
+  background: linear-gradient(#08090b, #08090b) center / 12px 100% no-repeat, repeating-linear-gradient(#59616d 0 2px, transparent 2px 25%) center / 46px calc(100% - 40px) no-repeat; }
+.fader i { position: absolute; left: 6px; right: 6px; height: 40px; bottom: calc((100% - 40px) * var(--v)); border-radius: 6px; border: 1px solid #8a929e;
+  background: linear-gradient(var(--amber), var(--amber)) center / 86% 4px no-repeat, linear-gradient(#5a616c, #2a2e34); }
+
+.view { min-width: 0; }
+#stage { display: block; width: 100%; height: clamp(220px, 44vh, 440px); border-radius: 10px; }
+.tips { margin: 18px 0 26px; padding-left: 20px; color: var(--dim); display: grid; gap: 4px; }
+.tips b { color: var(--text); font-weight: 600; }
+h2 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+#log { list-style: none; padding: 12px 16px; background: var(--housing); border-radius: 8px; min-height: 174px; font: 14px/25px ui-monospace, monospace; color: var(--dim); overflow-wrap: anywhere; }
+#log li:first-child { color: var(--amber); }
+footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; display: grid; gap: 8px; }
+footer p { max-width: 95ch; }
+a { color: var(--amber); display: inline-block; padding: 6px 10px 6px 0; }
+
+/* Handy: Bühne oben, damit man beim Bedienen die Wirkung sieht */
+@media (max-width: 1000px) {
+  main { grid-template-columns: minmax(0, 640px); justify-content: center; gap: 14px; }
+  .view { display: contents; }
+  #stage { order: -1; height: 190px; }
+  .tips { margin: 8px 0; }
+}
+@media (max-width: 600px) {
+  body { padding-top: 14px; }
+  header { grid-template-columns: 1fr; margin-bottom: 14px; }
+  .lang { grid-column: 1; grid-row: auto; margin-top: 8px; }
+  .case { padding: 12px; border-radius: 20px; margin-inline: -6px; }
+  .screen { padding: 4px; }
+  .controls { grid-template-columns: minmax(0, 1fr) 64px; gap: 14px 6px; }
+  .keys { gap: 4px; }
+  .keys button { grid-template-rows: 48px auto; }
+  .dim { grid-template-rows: 48px 1fr; }
+  .fader { width: 64px; }
+  .wheel { width: min(112px, 32vw); }
+  .keys span { font-size: 12px; line-height: 1.3; hyphens: manual; }
+}
