@@ -1,4 +1,6 @@
 #include "ColorSourceAPI.h"
+#include "../hardware/Fader.h"
+#include "../hardware/FaderTarget.h"
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <WiFi.h>
@@ -56,6 +58,15 @@ void ColorSourceAPI::sendCmdFmt(const char* fmt, ...) {
     vsnprintf(buf, sizeof(buf), fmt, args);
     va_end(args);
     sendCmd(buf);
+}
+
+void ColorSourceAPI::sendLatestFmt(const char* fmt, ...) {
+    if (!_mutex || !xSemaphoreTake(_mutex, pdMS_TO_TICKS(50))) return;
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(_latest, sizeof(_latest), fmt, args);
+    va_end(args);
+    xSemaphoreGive(_mutex);
 }
 
 // ── API-Task (läuft endlos auf Core 0) ───────────────────────
@@ -118,6 +129,7 @@ void ColorSourceAPI::_runTask() {
                 if (_cbConn) _cbConn(false);
             }
             probing = false;
+            if (_connected) _pollForFader();
             lastStatus = now;
         }
 
@@ -151,6 +163,29 @@ void ColorSourceAPI::_drainCmdQueue() {
         if (!_connected) continue;   // verwerfen, damit kein GO oder Blackout verspätet losgeht
         String resp;
         _httpGet(buf, resp);   // Ergebnis ignorieren
+    }
+
+    buf[0] = '\0';
+    if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(50))) {
+        strlcpy(buf, _latest, sizeof(buf));
+        _latest[0] = '\0';
+        xSemaphoreGive(_mutex);
+    }
+    if (buf[0] && _connected) {
+        String resp;
+        _httpGet(buf, resp);
+    }
+}
+
+// Ein Motorfader braucht seinen Wert auch, wenn eine andere Seite offen ist
+void ColorSourceAPI::_pollForFader() {
+    if (!Fader::instance().hasMotor()) return;
+    uint8_t t = FaderTarget::current();
+    String resp;
+    if (t == FADER_CHANNELS || t == FADER_HUE) {
+        if (_activeTab != TAB_CHANNELS && _activeTab != TAB_STAGE && _httpGet("/cs/get/channels", resp)) _parseChannels(resp);
+    } else if (t >= FADER_PLAYBACK_1) {
+        if (_activeTab != TAB_PLAYBACKS && _httpGet("/cs/get/playbacks", resp)) _parsePlaybacks(resp);
     }
 }
 

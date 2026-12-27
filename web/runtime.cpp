@@ -13,6 +13,7 @@
 #include "hardware/Buttons.h"
 #include "hardware/Encoders.h"
 #include "hardware/Fader.h"
+#include "hardware/FaderTarget.h"
 #include "network/ConsoleDiscovery.h"
 #include "ui/Lang.h"
 #include "ui/Theme.h"
@@ -145,6 +146,7 @@ void UIManager::begin() {
 int64_t web_encoder[2] = {0, 0};
 static std::deque<int> s_presses;
 static int s_fader = -1;
+static uint32_t s_faderTouched = 0;
 
 void Buttons::begin() {}
 void Buttons::update() {
@@ -160,6 +162,14 @@ void Fader::update() {
     if (s_fader == _lastLevel) return;
     _lastLevel = s_fader;
     if (_cb) _cb(s_fader);
+}
+EM_JS(void, _moveFader, (int level), { Module.motor(level); });
+bool Fader::hasMotor() const { return true; }
+void Fader::follow(int level) {
+    // Wer den Fader gerade bewegt, hat Vorrang vor dem Motor
+    if (level == _lastLevel || (s_faderTouched && millis() - s_faderTouched < 700)) return;
+    s_fader = _lastLevel = level;
+    _moveFader(level);
 }
 
 // ── Konsole ──────────────────────────────────────────────────
@@ -221,7 +231,9 @@ EMSCRIPTEN_KEEPALIVE void ui_touch(int x, int y, int down) {
     s_touch.push_back({(int16_t)std::clamp(x, 0, LCD_H_RES - 1), (int16_t)std::clamp(y, 0, LCD_V_RES - 1), down != 0});
 }
 EMSCRIPTEN_KEEPALIVE void ui_button(int i, int longPress) { s_presses.push_back(longPress ? i + 10 : i); }
-EMSCRIPTEN_KEEPALIVE void ui_fader(int level) { s_fader = level; }
+EMSCRIPTEN_KEEPALIVE void ui_fader(int level) { s_fader = level; s_faderTouched = millis(); }
+// Was der Fader steuert: FaderMode
+EMSCRIPTEN_KEEPALIVE int ui_fader_target() { return FaderTarget::current(); }
 EMSCRIPTEN_KEEPALIVE void ui_encoder(int axis, int counts) { web_encoder[axis] += counts; }
 EMSCRIPTEN_KEEPALIVE void ui_language(int english) { ui_post([](void* e) { lang_set(e != nullptr); }, (void*)(intptr_t)english); }
 EMSCRIPTEN_KEEPALIVE int ui_is_english() { return Config::instance().english; }

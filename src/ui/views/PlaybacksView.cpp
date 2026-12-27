@@ -198,7 +198,7 @@ void PlaybacksView::_rebuild(const PlaybacksData& data) {
         _faderSliders[slot] = lv_slider_create(fader);
         lv_slider_set_range(_faderSliders[slot], 0, 255);
         lv_obj_set_size(_faderSliders[slot], 26, SLIDER_H > 40 ? SLIDER_H : 40);
-        // Reine Anzeige: die Konsole nimmt per HTTP keinen Fader-Wert an
+        // Reine Anzeige, verstellt wird mit dem Fader am Gehäuse
         lv_obj_remove_flag(_faderSliders[slot], LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_opa(_faderSliders[slot], LV_OPA_TRANSP, LV_PART_KNOB);
         lv_obj_set_style_radius(_faderSliders[slot], 4, LV_PART_MAIN);
@@ -255,12 +255,4 @@ void PlaybacksView::update(const PlaybacksData& data) {
             _setText(_faderNames[slot], pb.text[0] ? pb.text : "--");
         }
     }
-}
-
-// ── Physischer Fader ─────────────────────────────────────────────
-
-void PlaybacksView::setFaderLevel(int slot, int level) {
-    if (slot < 0 || slot >= _activeCount || !_faderSliders[slot]) return;
-    lv_slider_set_value(_faderSliders[slot], level * 255 / 100, LV_ANIM_OFF);
-    if (_faderLabels[slot]) _setText(_faderLabels[slot], String(level) + "%");
 }

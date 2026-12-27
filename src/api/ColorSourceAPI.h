@@ -38,6 +38,9 @@ public:
     // Steuerbefehle (thread-sicher, von beliebigem Task aufrufbar)
     void sendCmd(const char* path);
     void sendCmdFmt(const char* fmt, ...);  // printf-style
+    // Für Regler: nur der neueste Wert zählt, ältere werden überschrieben.
+    // Die Warteschlange würde beim Schieben volllaufen und den Endwert verlieren.
+    void sendLatestFmt(const char* fmt, ...);
 
     // Aktiven Tab setzen → bestimmt welche Daten gepollt werden
     void setActiveTab(ActiveTab tab);
@@ -69,12 +72,15 @@ private:
     void _parseCueList(const String& json);
     void _parsePatch(const String& json);
     void _drainCmdQueue();
+    void _pollForFader();
 
     String      _baseUrl;
     ActiveTab   _activeTab = TAB_CHANNELS;
     volatile bool _connected = false;
     volatile bool _probe     = false;   // neue Adresse: Ergebnis in jedem Fall melden
     bool        _patchDirty = true;
+
+    char        _latest[CMD_MAX_LEN] = "";   // leer = nichts zu senden
 
     QueueHandle_t   _cmdQueue  = nullptr;
     SemaphoreHandle_t _mutex   = nullptr;

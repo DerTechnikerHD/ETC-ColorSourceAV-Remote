@@ -20,7 +20,7 @@ compile() {   # nur, was sich geändert hat
 export -f compile
 
 SOURCES=$(find "$LIBS/lvgl/src" -name '*.c'
-  ls src/main.cpp src/config/*.cpp src/api/*.cpp src/hardware/Encoders.cpp src/network/WiFiSetup.cpp \
+  ls src/main.cpp src/config/*.cpp src/api/*.cpp src/hardware/Encoders.cpp src/hardware/FaderTarget.cpp src/network/WiFiSetup.cpp \
      src/ui/Theme.cpp src/ui/Lang.cpp src/ui/fonts_umlaut.c src/ui/views/*.cpp web/runtime.cpp)
 echo "$SOURCES" | xargs -P "$(( $(nproc) > 2 ? $(nproc) - 2 : 1 ))" -I{} bash -c 'compile {}'
 

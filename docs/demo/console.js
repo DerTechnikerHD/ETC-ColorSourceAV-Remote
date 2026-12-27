@@ -34,7 +34,7 @@ export class DemoConsole {
   cue = 2;
   paused = false;
   cues = CUES.map(([de, en, look]) => ({ de, en, look }));
-  playbacks = PLAYBACKS.map(([de, en, look]) => ({ de, en, look, level: 0, on: false }));
+  playbacks = PLAYBACKS.map(([de, en, look]) => ({ de, en, look, level: 0, goal: 0 }));
   channels = Array.from({ length: 24 }, (_, i) => {
     const [level, h, s] = CUES[2][2](i);
     const rgb = hsv(h, s);
@@ -44,7 +44,7 @@ export class DemoConsole {
 
   /** Überblendungen weiterrechnen, dt in Sekunden */
   step(dt) {
-    for (const p of this.playbacks) p.level = Math.max(0, Math.min(1, p.level + (p.on ? dt : -dt)));
+    for (const p of this.playbacks) p.level = Math.max(0, Math.min(1, p.level + Math.max(-dt, Math.min(dt, p.goal - p.level))));
     if (this.paused) return;
     for (const c of this.channels) if (c.t < 1) {
       c.t = Math.min(1, c.t + dt / 2.5);
@@ -94,8 +94,12 @@ export class DemoConsole {
       for (const x of chosen) if (x.moves) x[a] = Math.max(-1, Math.min(1, x[a] + c / 40));
     } else if (group === "key") {
       if (a in this.flags) this.flags[a] = !this.flags[a];
-      else if (a === "clearchannels") this.channels.forEach(x => x.selected = false);
-      else if (a === "clearall") { this.channels.forEach(x => x.selected = false); this.goTo(this.cue); }
+      else if (a === "clearselection") this.channels.forEach(x => x.selected = false);
+      else if (a === "clearchannels") this.channels.forEach(x => { x.level = 0; x.t = 1; });
+      else if (a === "clearall") {
+        this.channels.forEach(x => { x.level = 0; x.t = 1; x.selected = false; });
+        this.playbacks.forEach(x => x.goal = 0);
+      }
       else if (a === "recordnextcue") {
         const look = this.channels.map((_, i) => this.output(i));
         const n = this.cues.length + 1;
@@ -109,7 +113,13 @@ export class DemoConsole {
       if (a === "go") this.paused ? this.paused = false : this.goTo(this.cue + 1);
       else if (a === "goback") this.goTo(this.cue - 1);
       else if (a === "pause") this.paused = !this.paused;
-      else if (b === "execute" && this.page === 1 && this.playbacks[a - 1]) this.playbacks[a - 1].on = !this.playbacks[a - 1].on;
+      else if (this.page === 1 && this.playbacks[a - 1]) {
+        const pb = this.playbacks[a - 1];
+        if (b === "execute") pb.goal = pb.goal > 0 ? 0 : 1;
+        else if (b === "level") pb.level = pb.goal = Math.max(0, Math.min(1, +c));
+      }
+    } else if (group === "color" && a === "hs") {
+      for (const x of chosen) { x.rgb = hsv(+b, c / 100); x.t = 1; }
     } else if (group === "playbacks") this.page = Math.max(1, Math.min(4, this.page + +b));
   }
 

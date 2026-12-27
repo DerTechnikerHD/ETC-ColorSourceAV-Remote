@@ -24,6 +24,7 @@ private:
     void _buildEncoders(lv_obj_t* p);
     void _buildLanguage(lv_obj_t* p);
     void _fillButtons();
+    void _fillFader();
     void _markLanguage();
     void _updateEncoderLabel(int i);
     void _connect(const char* ip);
@@ -42,6 +43,7 @@ private:
     lv_obj_t* _results = nullptr;
     lv_obj_t* _lblWifi = nullptr;
     lv_obj_t* _lblEnc[2] = {};
+    lv_obj_t* _ddFader = nullptr;
     lv_obj_t* _lblBtn[4] = {};
     lv_obj_t* _ddBtn[4]  = {};
     lv_obj_t* _btnLang[2] = {};

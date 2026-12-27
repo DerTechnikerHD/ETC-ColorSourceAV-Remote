@@ -28,6 +28,11 @@ public:
 
     int getLevel() const { return _lastLevel; }
 
+    // Motorfader: an die Stellung aus der Konsole fahren. Noch keiner verbaut,
+    // deshalb auf dem Gerät ohne Wirkung. Die Browser-Demo zeigt das Verhalten.
+    bool hasMotor() const;
+    void follow(int level);
+
 private:
     Fader() {}
 

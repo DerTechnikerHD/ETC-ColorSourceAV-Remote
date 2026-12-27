@@ -4,6 +4,7 @@
 #include "../../config/Config.h"
 #include "../../api/ColorSourceAPI.h"
 #include "../../hardware/Encoders.h"
+#include "../../hardware/FaderTarget.h"
 #include "../../network/ConsoleDiscovery.h"
 #include "MainLayout.h"
 #include <WiFi.h>
@@ -267,7 +268,7 @@ void SettingsView::_buildEncoders(lv_obj_t* p) {
     lv_obj_set_pos(ui_label(p, "Empfindlichkeit der Drehregler", &font_l, C_TEXT), PAD, 18);
 
     for (int i = 0; i < 2; i++) {
-        int y = 72 + i * 104;
+        int y = 54 + i * 78;
         _lblEnc[i] = ui_label(p, "", &font_m, C_TEXT);
         lv_obj_set_pos(_lblEnc[i], PAD, y);
         _updateEncoderLabel(i);
@@ -276,10 +277,10 @@ void SettingsView::_buildEncoders(lv_obj_t* p) {
         lv_slider_set_range(sl, 1, 8);
         lv_slider_set_value(sl, i == 0 ? Config::instance().encPanDiv : Config::instance().encTiltDiv, LV_ANIM_OFF);
         lv_obj_set_size(sl, 420, 18);
-        lv_obj_set_pos(sl, PAD + 70, y + 42);
+        lv_obj_set_pos(sl, PAD + 70, y + 34);
         lv_obj_set_ext_click_area(sl, 18);
-        lv_obj_set_pos(ui_label(p, "schnell", &font_s, C_TEXT_DIM), PAD, y + 42);
-        lv_obj_set_pos(ui_label(p, "fein", &font_s, C_TEXT_DIM), PAD + 512, y + 42);
+        lv_obj_set_pos(ui_label(p, "schnell", &font_s, C_TEXT_DIM), PAD, y + 34);
+        lv_obj_set_pos(ui_label(p, "fein", &font_s, C_TEXT_DIM), PAD + 512, y + 34);
 
         lv_obj_add_event_cb(sl, [](lv_event_t* e) {
             int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -290,6 +291,33 @@ void SettingsView::_buildEncoders(lv_obj_t* p) {
         }, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)i);
         lv_obj_add_event_cb(sl, [](lv_event_t*) { Config::instance().save(); }, LV_EVENT_RELEASED, nullptr);
     }
+
+    lv_obj_set_pos(ui_label(p, "Was der Fader steuert", &font_l, C_TEXT), PAD, 224);
+    _ddFader = lv_dropdown_create(p);
+    lv_obj_set_size(_ddFader, 420, TOUCH_H);
+    lv_obj_set_pos(_ddFader, PAD, 260);
+    lv_dropdown_set_dir(_ddFader, LV_DIR_TOP);      // unten ist kein Platz für die Liste
+    lv_dropdown_set_symbol(_ddFader, LV_SYMBOL_UP);
+    lv_obj_set_style_text_line_space(lv_dropdown_get_list(_ddFader), 18, 0);
+    lv_obj_add_event_cb(_ddFader, [](lv_event_t* e) {
+        uint32_t sel = lv_dropdown_get_selected(lv_event_get_target_obj(e));
+        Config::instance().faderMode = sel <= FADER_OFF ? sel : FADER_PLAYBACK_1 + sel - FADER_OFF - 1;
+        Config::instance().save();
+    }, LV_EVENT_VALUE_CHANGED, nullptr);
+    _fillFader();
+}
+
+// Reihenfolge wie FaderMode, danach die Playbacks
+void SettingsView::_fillFader() {
+    String opts = T("Passend zur Seite: Kanäle oder Playback");
+    for (const char* o : { "Helligkeit der gewählten Kanäle", "Farbton der gewählten Kanäle", "Nichts" }) {
+        opts += "\n";
+        opts += T(o);
+    }
+    for (int i = 1; i <= MAX_PLAYBACKS; i++) { opts += "\nPlayback "; opts += String(i); }
+    int mode = Config::instance().faderMode;
+    lv_dropdown_set_options(_ddFader, opts.c_str());
+    lv_dropdown_set_selected(_ddFader, mode <= FADER_OFF ? mode : mode - FADER_PLAYBACK_1 + FADER_OFF + 1);
 }
 
 // ── Sprache ──────────────────────────────────────────────────────
@@ -318,6 +346,7 @@ void SettingsView::_markLanguage() {
 void SettingsView::relabel() {
     _markLanguage();
     _fillButtons();
+    _fillFader();
     for (int i = 0; i < 2; i++) _updateEncoderLabel(i);
     if (!Config::instance().consoleIp.isEmpty()) setConnectionState(ColorSourceAPI::instance().isConnected());
     _tick(nullptr);

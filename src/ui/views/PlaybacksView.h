@@ -7,10 +7,10 @@ public:
     static PlaybacksView& instance() { static PlaybacksView i; return i; }
     void init(lv_obj_t* parent);
     void update(const PlaybacksData& data);
-    void setFaderLevel(int slot, int level);   // slot = Anzeige-Index (0..activeCount-1)
     void relabel();   // Seitenzahl in der aktuellen Sprache
     lv_obj_t* root()          { return _root; }
-    int        selectedFader() { return _selectedFader; }
+    // Nummer des umrandeten Playbacks (1-basiert), 0 = keins
+    int selectedPlayback() { return _activeCount ? _slotApiIdx[_selectedFader] + 1 : 0; }
 
 private:
     PlaybacksView() {}

@@ -14,7 +14,8 @@
 #define DEFAULT_BTN1 "cs/playback/go"
 #define DEFAULT_BTN2 "cs/playback/goback"
 #define DEFAULT_BTN3 "cs/key/blackout"
-#define DEFAULT_BTN4 "cs/key/clearchannels"
+// Nicht clearchannels: das löscht die aktiven Kanäle, also das Licht
+#define DEFAULT_BTN4 "cs/key/clearselection"
 
 // Verfügbare Button-Befehle (für Dropdown in SettingsView)
 struct ButtonOption {
@@ -32,7 +33,7 @@ static const ButtonOption BUTTON_OPTIONS[] = {
     { "Medien-Pause",   "cs/key/mediapause"       },
     { "Ind 1",          "cs/key/ind1"             },
     { "Ind 2",          "cs/key/ind2"             },
-    { "Kanalauswahl löschen", "cs/key/clearchannels"    },
+    { "Kanalauswahl löschen", "cs/key/clearselection"   },
     { "Alles löschen",     "cs/key/clearall"         },
     { "Snapshot speichern",      "cs/key/recordsnapshot"   },
     { "Cue speichern",    "cs/key/recordnextcue"    },
@@ -69,6 +70,9 @@ public:
     // Encoder-Sensitivität (Divisor: 1 = jeder Schritt, 2 = jeder 2. Schritt)
     uint8_t encPanDiv;
     uint8_t encTiltDiv;
+
+    // Was der Fader steuert, siehe FaderMode in hardware/FaderTarget.h
+    uint8_t faderMode;
 
     // Sprache der Oberfläche, umschalten nur mit lang_set() (ui/Lang.h)
     bool english;

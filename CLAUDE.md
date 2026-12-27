@@ -62,6 +62,10 @@ Alle Callbacks in `main.cpp` folgen diesem Muster. Kein direktes LVGL-Schreiben 
 - Views zeichnen nur, was sich geändert hat (`_drawn`, `_setText`). Alles neu zu setzen macht den Seitenwechsel sekundenlang zäh.
 - Große Puffer gehören ins PSRAM, aber **nicht** in globalen Initialisierern anlegen: `ps_calloc` liefert dort noch `nullptr`.
 
+### Fader
+
+`FaderTarget` legt fest, was der Fader steuert (`Config::faderMode`, Einstellungen → Regler), und rechnet beide Richtungen: Handbewegung → Befehl, Konsolenwert → `Fader::follow()` für einen Motorfader. Auf dem Gerät ist `hasMotor()` noch `false` und `follow()` leer, die Browser-Demo setzt beides in `web/runtime.cpp` um. Reglerwerte mit `sendLatestFmt()` senden, nicht mit `sendCmd()`: Sonst läuft die Warteschlange voll und der Endwert geht verloren.
+
 ### Konsolensuche
 
 `ConsoleDiscovery` durchsucht das eigene /24-Netz auf dem Konsolen-Port und prüft `/cs/get/status`. `SettingsView` startet sie auf Knopfdruck und selbstständig, wenn die Konsole 10 s fehlt (höchstens jede Minute). Automatisch verbunden wird nur bei genau einem Treffer.
@@ -135,5 +139,7 @@ Alle GPIO-Pins in `src/config/HardwareConfig.h`. Bei anderem Board nur diese Dat
 ## Konsolen-API
 
 HTTP GET, kein Auth, kein Body. Level-Skalen: Kanäle 0–100 (%), Playbacks 0–255. Kanalnummern: 0-basiert intern, **1-basiert** in der API.
+
+Offizielle Befehlsliste (OSC, die HTTP-Pfade sind gleich aufgebaut): https://www.etcconnect.com/webdocs/Controls/ColorSourceAV_onlinehelp/en/Content/CommandsOSC.html
 
 Vollständige Referenz: Skill `colorsource-console` in Claude Code.

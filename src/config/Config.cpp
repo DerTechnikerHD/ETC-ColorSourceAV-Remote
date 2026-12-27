@@ -13,8 +13,14 @@ void Config::begin() {
     btnCmd[2] = _prefs.getString("btn3", DEFAULT_BTN3);
     btnCmd[3] = _prefs.getString("btn4", DEFAULT_BTN4);
 
+    // Frühere Versionen speicherten für „Kanalauswahl löschen“ den falschen Befehl
+    for (String& cmd : btnCmd)
+        if (cmd == "cs/key/clearchannels") cmd = "cs/key/clearselection";
+
     encPanDiv  = _prefs.getUChar("enc_pan_div",  2);
     encTiltDiv = _prefs.getUChar("enc_tilt_div", 2);
+
+    faderMode  = _prefs.getUChar("fader", 0);
 
     english = _prefs.getUChar("lang", 0) == 1;
 
@@ -36,6 +42,7 @@ void Config::save() {
 
     _prefs.putUChar("enc_pan_div",  encPanDiv);
     _prefs.putUChar("enc_tilt_div", encTiltDiv);
+    _prefs.putUChar("fader", faderMode);
     _prefs.putUChar("lang", english ? 1 : 0);
 
     _prefs.end();

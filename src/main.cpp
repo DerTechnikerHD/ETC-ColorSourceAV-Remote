@@ -4,6 +4,7 @@
 #include "api/ColorSourceAPI.h"
 #include "hardware/Encoders.h"
 #include "hardware/Fader.h"
+#include "hardware/FaderTarget.h"
 #include "hardware/Buttons.h"
 #include "ui/UIManager.h"
 #include "ui/views/MainLayout.h"
@@ -49,6 +50,7 @@ static void onStatus(const StatusData& s) {
 static volatile bool g_forceChannels = true;
 
 static void onChannels(const ChannelsData& d) {
+    FaderTarget::onChannels(d);
     static ChannelsData buf;
     if (!g_forceChannels && memcmp(&buf, &d, sizeof(d)) == 0) return;
     g_forceChannels = false;
@@ -60,6 +62,7 @@ static void onChannels(const ChannelsData& d) {
 }
 
 static void onPlaybacks(const PlaybacksData& d) {
+    FaderTarget::onPlaybacks(d);
     static PlaybacksData buf;
     buf = d;
     ui_post([](void*) {
@@ -122,25 +125,6 @@ static void onTiltDelta(int delta) {
     ColorSourceAPI::instance().sendCmdFmt("cs/param/tilt/wheel/%+d", delta);
 }
 
-// ── Fader-Callback ────────────────────────────────────────────
-//  Kontext: aktiver Tab und ausgewählter Playback-Fader
-
-static void onFaderLevel(int level) {
-    ActiveTab tab = MainLayout::instance().activeTab();
-    if (tab == TAB_PLAYBACKS) {
-        // Physischer Fader → ausgewählter Playback-Fader
-        ui_post([](void* p) {
-            PlaybacksView& v = PlaybacksView::instance();
-            v.setFaderLevel(v.selectedFader(), (int)(intptr_t)p);
-        }, (void*)(intptr_t)level);
-        // Konsole hat keinen direkten Fader-Set-Befehl per HTTP
-        // → Level kann nicht direkt zur Konsole gesendet werden (API-Einschränkung)
-    } else if (tab == TAB_CHANNELS) {
-        // In Kanal-Ansicht: Level der ausgewählten Kanäle setzen
-        ColorSourceAPI::instance().sendCmdFmt("cs/chan/at/%d", level);
-    }
-}
-
 // ── Button-Callback ───────────────────────────────────────────
 
 static void onButtonPress(int idx) {
@@ -193,7 +177,7 @@ void setup() {
     Encoders::instance().onTilt(onTiltDelta);
 
     Fader::instance().begin();
-    Fader::instance().onChange(onFaderLevel);
+    Fader::instance().onChange(FaderTarget::onMoved);
 
     Buttons::instance().begin();
     Buttons::instance().onPress(onButtonPress);

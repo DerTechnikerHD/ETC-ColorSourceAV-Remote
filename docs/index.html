@@ -29,7 +29,7 @@
         <div class="knob"><div class="wheel" data-axis="0" role="slider" tabindex="0" aria-label="Pan" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><i></i></div><span>PAN</span></div>
         <div class="knob"><div class="wheel" data-axis="1" role="slider" tabindex="0" aria-label="Tilt" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><i></i></div><span>TILT</span></div>
       </div>
-      <div class="dim"><span>DIM</span><div class="fader" id="fader" role="slider" tabindex="0" aria-orientation="vertical" aria-label="DIM" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70"><i></i></div></div>
+      <div class="dim"><span id="fader-label">DIM</span><div class="fader" id="fader" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Fader" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70"><i></i></div></div>
     </div>
   </section>
   <section class="view">
@@ -37,15 +37,15 @@
     <ul class="tips">
       <li data-de="<b>GO</b> startet die nächste Lichtstimmung." data-en="<b>GO</b> starts the next cue."></li>
       <li data-de="Kanal <b>4</b> ist gewählt und beweglich: Dreh an <b>PAN</b> und <b>TILT</b>." data-en="Channel <b>4</b> is selected and moves: turn <b>PAN</b> and <b>TILT</b>."></li>
-      <li data-de="<b>DIM</b> regelt den gewählten Kanal, solange die Seite Kanäle offen ist." data-en="<b>DIM</b> sets the selected channel while the Channels page is open."></li>
-      <li data-de="Die vier Tasten belegst du unter Einstellungen, Tasten." data-en="Assign the four buttons under Settings, Buttons."></li>
+      <li data-de="Der <b>Fader</b> regelt den gewählten Kanal, auf der Seite Playbacks das umrandete Playback. Als Motorfader fährt er selbst auf den richtigen Wert: Tippe andere Kanäle an." data-en="The <b>fader</b> sets the selected channel, or the outlined playback on the Playbacks page. As a motor fader it moves to the right value by itself: tap other channels."></li>
+      <li data-de="Was Tasten und Fader tun, wählst du in den Einstellungen unter Tasten und Regler." data-en="Choose what the buttons and the fader do in Settings, under Buttons and Controls."></li>
     </ul>
     <h2 data-de="Das sendet die Fernbedienung ans Pult" data-en="What the remote sends to the console"></h2>
     <ol id="log" aria-live="off"></ol>
   </section>
 </main>
 <footer>
-  <p data-de="Alles läuft nur in deinem Browser: keine echte Konsole, kein echtes WLAN, nichts wird gesendet oder gespeichert. Bitte trotzdem kein echtes Passwort eintippen. Tasten, Fader und Drehregler sind geplant, gebaut ist bisher das Display." data-en="Everything runs in your browser only: no real console, no real Wi-Fi, nothing is sent or stored. Please do not type a real password anyway. Buttons, fader and knobs are planned, only the display has been built so far."></p>
+  <p data-de="Alles läuft nur in deinem Browser: keine echte Konsole, kein echtes WLAN, nichts wird gesendet oder gespeichert. Bitte trotzdem kein echtes Passwort eintippen. Tasten, Motorfader und Drehregler sind geplant, gebaut ist bisher das Display." data-en="Everything runs in your browser only: no real console, no real Wi-Fi, nothing is sent or stored. Please do not type a real password anyway. Buttons, motor fader and knobs are planned, only the display has been built so far."></p>
   <p><span data-de="Inoffizielles Projekt, nicht von ETC. Noch nie an einer echten Konsole getestet." data-en="Unofficial project, not by ETC. Never tested with a real console yet."></span>
   <a href="https://github.com/DerTechnikerHD/ETC-ColorSourceAV-Remote" data-de="Quellcode" data-en="Source code"></a>
   <a href="https://github.com/DerTechnikerHD/ETC-ColorSourceAV-Android-APP" data-de="Android-App" data-en="Android app"></a>

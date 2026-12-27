@@ -31,7 +31,8 @@ auf dem Display-Board Guition ESP32-8048S043 (ESP32-S3, 800×480).
 - Blackout, Ton aus, Video aus und Pause sind auf jeder Seite erreichbar
 - Findet die Konsole selbst im WLAN
 - Deutsch und Englisch, umschaltbar in den Einstellungen
-- Was die Tasten am Gehäuse auslösen, lässt sich in den Einstellungen wählen
+- Was die Tasten am Gehäuse auslösen und was der Fader steuert, lässt sich in den Einstellungen wählen:
+  Helligkeit oder Farbton der gewählten Kanäle, ein festes Playback oder passend zur offenen Seite
 
 <img src="docs/bilder/tasten.png" width="50%" alt="Einstellungen: Belegung der Tasten">
 
@@ -56,6 +57,9 @@ Modulen, die sich den I²C-Bus mit dem Touch teilen.
 **Noch nicht nachgebaut.** Der Plan beruht auf dem Schaltplan der 5-Zoll-Version des Boards, die
 Pins vor dem Löten bitte nachmessen. Die Firmware unterstützt die beiden Module und „Kanal zurück
 und vor“ noch nicht, sie erwartet derzeit zwei Taster direkt an IO10 und IO18.
+
+**Idee: Motorfader.** Er fährt beim Wechsel von Kanal, Playback oder Cue selbst auf den richtigen Wert.
+Die Browser-Demo zeigt das schon. Auf dem Gerät fehlen noch der Fader und seine Motorsteuerung.
 
 Inoffizielles Projekt, nicht von ETC. Passend dazu gibt es eine
 [Android-App](https://github.com/DerTechnikerHD/ETC-ColorSourceAV-Android-APP).

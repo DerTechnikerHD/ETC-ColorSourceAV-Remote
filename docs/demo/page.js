@@ -92,6 +92,8 @@ $$(".wheel").forEach(w => {
 // ── Fader ───────────────────────────────────────────────────
 const fader = $("#fader");
 let level = 70, sliding = null;
+// Motorfader: fährt von selbst auf den Wert der Konsole
+const motor = v => { if (sliding === null) slide(v, false); };
 function slide(v, send = true) {
   level = Math.max(0, Math.min(100, Math.round(v)));
   fader.style.setProperty("--v", level / 100);
@@ -99,9 +101,9 @@ function slide(v, send = true) {
   if (send) ui?._ui_fader(level);
 }
 const fromPointer = e => { const r = fader.getBoundingClientRect(), m = 20; slide((r.bottom - m - e.clientY) / (r.height - 2 * m) * 100); };
-fader.addEventListener("pointerdown", e => { if (sliding !== null) return; sliding = e.pointerId; fader.setPointerCapture(sliding); fader.focus({ focusVisible: false }); fromPointer(e); e.preventDefault(); });
+fader.addEventListener("pointerdown", e => { if (sliding !== null) return; sliding = e.pointerId; fader.classList.add("held"); fader.setPointerCapture(sliding); fader.focus({ focusVisible: false }); fromPointer(e); e.preventDefault(); });
 fader.addEventListener("pointermove", e => { if (e.pointerId === sliding) fromPointer(e); });
-for (const t of ["pointerup", "pointercancel"]) fader.addEventListener(t, e => { if (e.pointerId === sliding) sliding = null; });
+for (const t of ["pointerup", "pointercancel"]) fader.addEventListener(t, e => { if (e.pointerId === sliding) { sliding = null; fader.classList.remove("held"); } });
 fader.addEventListener("keydown", e => {
   const d = { ArrowUp: 5, ArrowRight: 5, PageUp: 20, ArrowDown: -5, ArrowLeft: -5, PageDown: -20, Home: -100, End: 100 }[e.key];
   if (d) { e.preventDefault(); slide(level + d); }
@@ -129,6 +131,8 @@ function frame(now) {
       slow = 0;
       keys.forEach((b, i) => { const t = ui.UTF8ToString(ui._ui_button_label(i)).replace("Kanalauswahl", "Kanal\u00adauswahl"); if (b.firstChild.textContent !== t) b.firstChild.textContent = t; });
       $$(".wheel").forEach(w => w.sync());
+      const t = ui._ui_fader_target();
+      $("#fader-label").textContent = t === 1 ? "DIM" : t === 2 ? (english ? "HUE" : "FARBE") : t > 10 ? "PB " + (t - 10) : english ? "OFF" : "AUS";
       // Sprache kann auch am Display umgeschaltet werden
       if ($("#loading").hidden && !!ui._ui_is_english() !== english) { english = !english; showLanguage(); }
     }
@@ -138,7 +142,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-createDisplay({ console: path => { connected ||= path.endsWith("/get/channels"); return con.request(path); } }).then(m => { m._ui_start(+english); ui = m; }).catch(e => {
+createDisplay({ console: path => { connected ||= path.endsWith("/get/channels"); return con.request(path); }, motor }).then(m => { m._ui_start(+english); ui = m; }).catch(e => {
   console.error(e);
   $("#loading").textContent = english ? "The interface could not be loaded. Please use a current browser." : "Die Oberfläche ließ sich nicht laden. Bitte einen aktuellen Browser verwenden.";
 });

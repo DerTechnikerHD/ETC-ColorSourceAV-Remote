@@ -38,6 +38,8 @@ main { display: grid; grid-template-columns: minmax(0, 640px) minmax(0, 1fr); ga
 .dim span { align-self: end; }
 .fader { --v: .7; width: 72px; min-height: 230px; position: relative; touch-action: none; cursor: ns-resize; border-radius: 8px;
   background: linear-gradient(#08090b, #08090b) center / 12px 100% no-repeat, repeating-linear-gradient(#59616d 0 2px, transparent 2px 25%) center / 46px calc(100% - 40px) no-repeat; }
+.fader:not(.held) i { transition: bottom .16s linear; }
+@media (prefers-reduced-motion: reduce) { .fader:not(.held) i { transition: none; } }
 .fader i { position: absolute; left: 6px; right: 6px; height: 40px; bottom: calc((100% - 40px) * var(--v)); border-radius: 6px; border: 1px solid #8a929e;
   background: linear-gradient(var(--amber), var(--amber)) center / 86% 4px no-repeat, linear-gradient(#5a616c, #2a2e34); }
 

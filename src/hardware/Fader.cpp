@@ -39,6 +39,9 @@ void Fader::update() {
     }
 }
 
+bool Fader::hasMotor() const { return false; }
+void Fader::follow(int) {}
+
 int Fader::_readRaw() {
     int a = analogRead(PIN_FADER_A);
     if (PIN_FADER_B < 0) return a;   // Single-Wiper-Fallback
