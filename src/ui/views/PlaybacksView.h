@@ -8,6 +8,7 @@ public:
     void init(lv_obj_t* parent);
     void update(const PlaybacksData& data);
     void setFaderLevel(int slot, int level);   // slot = Anzeige-Index (0..activeCount-1)
+    void relabel();   // Seitenzahl in der aktuellen Sprache
     lv_obj_t* root()          { return _root; }
     int        selectedFader() { return _selectedFader; }
 
@@ -28,6 +29,7 @@ private:
 
     int      _selectedFader   = 0;
     int      _activeCount     = 0;
+    int      _page            = 1;
     int      _slotApiIdx[MAX_PLAYBACKS] = {};  // Anzeige-Slot → API-Index
     uint16_t _lastContentMask = 0xFFFF;        // Startwert ≠ 0 → erster Rebuild sicher
 

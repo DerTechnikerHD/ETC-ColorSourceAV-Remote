@@ -1,5 +1,6 @@
 #include "MainLayout.h"
 #include "../Theme.h"
+#include "../Lang.h"
 #include "../../api/ColorSourceAPI.h"
 #include "ChannelsView.h"
 #include "StageView.h"
@@ -127,7 +128,7 @@ void MainLayout::switchTab(ActiveTab tab) {
 }
 
 void MainLayout::updateStatus(const StatusData& s) {
-    lv_label_set_text(_lblShow, s.fileName[0] ? s.fileName : "Unbenannte Show");
+    lv_label_set_text(_lblShow, s.fileName[0] ? s.fileName : T("Unbenannte Show"));
 
     _updateToggleBtn(_btnAudio,    s.audioMuted,  C_ACCENT, C_SURFACE2);
     _updateToggleBtn(_btnVideo,    s.videoOff,    C_ACCENT, C_SURFACE2);
@@ -138,7 +139,7 @@ void MainLayout::updateStatus(const StatusData& s) {
 void MainLayout::setConnectionState(bool connected) {
     lv_label_set_text(_lblConn, connected ? LV_SYMBOL_OK : LV_SYMBOL_WARNING);
     lv_obj_set_style_text_color(_lblConn, connected ? C_GREEN : C_RED, 0);
-    if (!connected) lv_label_set_text(_lblShow, "Keine Konsole");
+    if (!connected) lv_label_set_text(_lblShow, T("Keine Konsole"));
 }
 
 void MainLayout::_updateToggleBtn(lv_obj_t* btn, bool active,

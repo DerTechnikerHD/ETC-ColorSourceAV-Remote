@@ -22,7 +22,7 @@ Display: 800×480 TFT (ESP32-8048S043 / Guition), LVGL 9.x UI.
 PYTHONPATH=$(ls -d ~/.platformio/penv/lib/python3*/site-packages) python3 tools/ui_shot.py /tmp/shots t0 t2:w1 t5:p1
 ```
 
-Serielle Befehle (`src/debug/UiDebug.h`): `t0–6` Tab, `p0–3` Einstellungsseite, `cXXXYYY` Tippen, `hXXXYYY` 6 s Schnelltippen, `o` Konsole weg/da, `u` Displaymesswerte, `s` Screenshot. Danach wieder die normale Firmware flashen.
+Serielle Befehle (`src/debug/UiDebug.h`): `t0–6` Tab, `p0–4` Einstellungsseite, `cXXXYYY` Tippen, `hXXXYYY` 6 s Schnelltippen, `o` Konsole weg/da, `u` Displaymesswerte, `s` Screenshot. Danach wieder die normale Firmware flashen.
 
 **Wichtig:** Monitor und Upload teilen sich `/dev/ttyUSB0`. Immer erst Monitor mit Ctrl+C schließen, dann flashen.
 
@@ -67,6 +67,10 @@ Alle Callbacks in `main.cpp` folgen diesem Muster. Kein direktes LVGL-Schreiben 
 ### Gestaltung
 
 Farben, Schriften (`font_s/m/l/xl`, mit Umlauten aus `fonts_umlaut.c`) und Hilfsfunktionen (`ui_box`, `ui_label`, `ui_button`) stehen in `Theme.h`. Bernstein = ausgewählt/aktiv, Grün = GO, Rot = Blackout/Fehler. Schaltflächen mindestens `TOUCH_H` (48 px) hoch. Neue Sonderzeichen: `tools/gen_umlaut_fonts.py`.
+
+### Sprache
+
+Deutsch ist Ausgangssprache und Schlüssel, die englischen Texte stehen in `src/ui/Lang.cpp`. `ui_label()`/`ui_button()` übersetzen selbst und wechseln beim Umschalten mit; sonst `T("…")` benutzen. Tabellenköpfe und zusammengesetzte Texte setzt `relabel()` der jeweiligen View neu. Neue Texte immer auch in die Tabelle eintragen, die englischen müssen eindeutig sein. Texte aus der Konsole nie übersetzen.
 
 ### API-Polling
 

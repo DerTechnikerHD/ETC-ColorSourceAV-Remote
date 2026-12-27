@@ -1,5 +1,6 @@
 #include "PlaybacksView.h"
 #include "../Theme.h"
+#include "../Lang.h"
 #include "../../api/ColorSourceAPI.h"
 #include <string.h>
 
@@ -54,7 +55,8 @@ void PlaybacksView::init(lv_obj_t* parent) {
     ui_button(nav, LV_SYMBOL_LEFT "  Seite zurück", 180, TOUCH_H, [](lv_event_t*) {
         ColorSourceAPI::instance().sendCmd("cs/playbacks/changePage/-1");
     });
-    _lblPage = ui_label(nav, "Seite 1", &font_l, C_TEXT);
+    _lblPage = ui_label(nav, "", &font_l, C_TEXT);
+    relabel();
     ui_button(nav, "Seite vor  " LV_SYMBOL_RIGHT, 180, TOUCH_H, [](lv_event_t*) {
         ColorSourceAPI::instance().sendCmd("cs/playbacks/changePage/1");
     });
@@ -71,7 +73,7 @@ void PlaybacksView::init(lv_obj_t* parent) {
 
     // Platzhalter "Keine Playbacks" (anfangs sichtbar bis erstes Update)
     _lblEmpty = lv_label_create(_faderGrid);
-    lv_label_set_text(_lblEmpty, "Playbacks erscheinen, sobald die Konsole verbunden ist.");
+    lang_label(_lblEmpty, "Playbacks erscheinen, sobald die Konsole verbunden ist.");
     lv_obj_set_style_text_color(_lblEmpty, C_TEXT_DIM, 0);
     lv_obj_set_style_text_font(_lblEmpty, &font_m, 0);
     lv_obj_center(_lblEmpty);
@@ -102,7 +104,7 @@ void PlaybacksView::_rebuild(const PlaybacksData& data) {
 
     // Platzhalter neu anlegen (lv_obj_clean hat ihn gelöscht)
     _lblEmpty = lv_label_create(_faderGrid);
-    lv_label_set_text(_lblEmpty, "Keine Playbacks auf dieser Seite");
+    lv_label_set_text(_lblEmpty, T("Keine Playbacks auf dieser Seite"));
     lv_obj_set_style_text_color(_lblEmpty, C_TEXT_DIM, 0);
     lv_obj_set_style_text_font(_lblEmpty, &font_m, 0);
     lv_obj_center(_lblEmpty);
@@ -220,8 +222,15 @@ static void _setText(lv_obj_t* lbl, const String& txt) {
     lv_label_set_text(lbl, txt.c_str());
 }
 
+void PlaybacksView::relabel() {
+    char page[24];
+    snprintf(page, sizeof(page), T("Seite %d"), _page);
+    _setText(_lblPage, page);
+}
+
 void PlaybacksView::update(const PlaybacksData& data) {
-    _setText(_lblPage, String("Seite ") + data.playbackPage);
+    _page = data.playbackPage;
+    relabel();
 
     // Bitmask der aktiven Playbacks → nur bei Änderung neu aufbauen
     uint16_t newMask = 0;

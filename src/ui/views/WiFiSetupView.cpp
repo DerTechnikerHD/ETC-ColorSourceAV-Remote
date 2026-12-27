@@ -1,5 +1,6 @@
 #include "WiFiSetupView.h"
 #include "../Theme.h"
+#include "../Lang.h"
 #include "../UIManager.h"
 #include "../../config/Config.h"
 #include "../../network/WiFiSetup.h"
@@ -32,8 +33,8 @@ void WiFiSetupView::_connect_cb(lv_event_t*) {
     auto& self = WiFiSetupView::instance();
     const char* pwd = lv_textarea_get_text(self._taPwd);
 
-    lv_label_set_text(self._statusLbl, "Verbinde …");
-    lv_label_set_text(self._pwdStatus, "Verbinde …");
+    lv_label_set_text(self._statusLbl, T("Verbinde …"));
+    lv_label_set_text(self._pwdStatus, T("Verbinde …"));
     Config::instance().ssid     = self._selSsid;
     Config::instance().wifiPass = pwd;
     Config::instance().save();
@@ -59,7 +60,7 @@ void WiFiSetupView::_connect_cb(lv_event_t*) {
             bool connected = (bool)(intptr_t)p;
             auto& self = WiFiSetupView::instance();
             if (connected) {
-                lv_label_set_text(self._statusLbl, LV_SYMBOL_OK " Verbunden!");
+                lv_label_set_text(self._statusLbl, T(LV_SYMBOL_OK " Verbunden!"));
                 lv_obj_add_flag(self._pwdScreen, LV_OBJ_FLAG_HIDDEN);
                 lv_timer_t* t = lv_timer_create([](lv_timer_t* t) {
                     MainLayout::instance().switchTab(TAB_CHANNELS);
@@ -67,8 +68,8 @@ void WiFiSetupView::_connect_cb(lv_event_t*) {
                 }, 2000, nullptr);
                 (void)t;
             } else {
-                lv_label_set_text(self._statusLbl, "Keine Verbindung. Passwort prüfen.");
-                lv_label_set_text(self._pwdStatus, "Keine Verbindung. Passwort prüfen.");
+                lv_label_set_text(self._statusLbl, T("Keine Verbindung. Passwort prüfen."));
+                lv_label_set_text(self._pwdStatus, T("Keine Verbindung. Passwort prüfen."));
             }
         }, (void*)(intptr_t)ok);
         vTaskDelete(nullptr);
@@ -104,7 +105,7 @@ void WiFiSetupView::init(lv_obj_t* parent) {
 void WiFiSetupView::startScan() {
     if (!_statusLbl || !_list || s_scanning) return;
     s_scanning = true;
-    lv_label_set_text(_statusLbl, "Suche Netzwerke …");
+    lv_label_set_text(_statusLbl, T("Suche Netzwerke …"));
     _freeSsidCopies();
     lv_obj_clean(_list);
 
@@ -138,14 +139,14 @@ void WiFiSetupView::startScan() {
             auto& self = WiFiSetupView::instance();
             s_scanning = false;
             if (s_netCount <= 0) {
-                lv_label_set_text(self._statusLbl, "Keine Netzwerke gefunden");
+                lv_label_set_text(self._statusLbl, T("Keine Netzwerke gefunden"));
                 return;
             }
-            lv_label_set_text_fmt(self._statusLbl, "%d Netzwerke gefunden", s_netCount);
+            lv_label_set_text_fmt(self._statusLbl, T("%d Netzwerke gefunden"), s_netCount);
             for (int i = 0; i < s_netCount; i++) {
                 char buf[80];
                 snprintf(buf, sizeof(buf), "%s   (%s)", s_nets[i].ssid,
-                    s_nets[i].rssi > -60 ? "stark" : s_nets[i].rssi > -75 ? "mittel" : "schwach");
+                    T(s_nets[i].rssi > -60 ? "stark" : s_nets[i].rssi > -75 ? "mittel" : "schwach"));
                 char* copy = (char*)malloc(strlen(s_nets[i].ssid) + 1);
                 strcpy(copy, s_nets[i].ssid);
                 self._ssidCopies[i] = copy;
@@ -184,7 +185,6 @@ void WiFiSetupView::_showPasswordScreen(const char* ssid) {
         lv_obj_align(_taPwd, LV_ALIGN_TOP_LEFT, 0, 36);
         lv_textarea_set_password_mode(_taPwd, true);
         lv_textarea_set_one_line(_taPwd, true);
-        lv_textarea_set_placeholder_text(_taPwd, "Passwort");
 
         lv_obj_align(ui_button(_pwdScreen, "Verbinden", 150, TOUCH_H, _connect_cb, nullptr, BTN_PRIMARY), LV_ALIGN_TOP_RIGHT, 0, 36);
         lv_obj_align(ui_button(_pwdScreen, LV_SYMBOL_LEFT "  Zurück", 130, TOUCH_H, [](lv_event_t*) {
@@ -201,8 +201,9 @@ void WiFiSetupView::_showPasswordScreen(const char* ssid) {
 
     // Titel und Passwort-Feld bei jedem Öffnen aktualisieren
     char title[80];
-    snprintf(title, sizeof(title), "Passwort für: %s", ssid);
+    snprintf(title, sizeof(title), T("Passwort für: %s"), ssid);
     lv_label_set_text(_pwdTitle, title);
+    lv_textarea_set_placeholder_text(_taPwd, T("Passwort"));
     lv_textarea_set_text(_taPwd, "");
     lv_label_set_text(_pwdStatus, "");
 

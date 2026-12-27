@@ -1,5 +1,6 @@
 #include "PatchView.h"
 #include "../Theme.h"
+#include "../Lang.h"
 
 void PatchView::init(lv_obj_t* parent) {
     _root = lv_obj_create(parent);
@@ -36,13 +37,7 @@ void PatchView::init(lv_obj_t* parent) {
     lv_obj_set_style_pad_ver(_table, 11, LV_PART_ITEMS | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_hor(_table, 8, LV_PART_ITEMS | LV_STATE_DEFAULT);
 
-    // Erst jetzt füllen: Die Zeilenhöhe wird beim Setzen mit den aktuellen Abständen berechnet
-    lv_table_set_cell_value(_table, 0, 0, "Kanal");
-    lv_table_set_cell_value(_table, 0, 1, "Hersteller");
-    lv_table_set_cell_value(_table, 0, 2, "Modell");
-    lv_table_set_cell_value(_table, 0, 3, "DMX");
-    lv_table_set_cell_value(_table, 0, 4, "Univ.");
-    lv_table_set_cell_value(_table, 0, 5, "Adressen");
+    relabel();   // erst jetzt: Die Zeilenhöhe wird beim Setzen mit den aktuellen Abständen berechnet
 
     // Draw-Callback für Header und selektive Styles
     lv_obj_add_event_cb(_table, [](lv_event_t* e) {
@@ -66,6 +61,11 @@ void PatchView::init(lv_obj_t* parent) {
         }
     }, LV_EVENT_DRAW_TASK_ADDED, nullptr);
     lv_obj_add_flag(_table, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
+}
+
+void PatchView::relabel() {
+    static const char* const HEAD[] = { "Kanal", "Hersteller", "Modell", "DMX", "Univ.", "Adressen" };
+    for (int i = 0; i < 6; i++) lv_table_set_cell_value(_table, 0, i, T(HEAD[i]));
 }
 
 void PatchView::update(const PatchData& data) {

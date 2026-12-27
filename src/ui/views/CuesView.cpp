@@ -1,5 +1,6 @@
 #include "CuesView.h"
 #include "../Theme.h"
+#include "../Lang.h"
 #include "../../api/ColorSourceAPI.h"
 #include <string.h>
 
@@ -60,12 +61,10 @@ void CuesView::init(lv_obj_t* parent) {
     lv_obj_set_flex_align(info, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
     _lblActive = lv_label_create(info);
-    lv_label_set_text(_lblActive, "Aktiv: --");
     lv_obj_set_style_text_color(_lblActive, C_ACCENT, 0);
     lv_obj_set_style_text_font(_lblActive, &font_m, 0);
 
     _lblNext = lv_label_create(info);
-    lv_label_set_text(_lblNext, "Nächster: --");
     lv_obj_set_style_text_color(_lblNext, C_TEXT_DIM, 0);
     lv_obj_set_style_text_font(_lblNext, &font_m, 0);
 
@@ -87,13 +86,6 @@ void CuesView::init(lv_obj_t* parent) {
     lv_table_set_col_width(_table, 3,  90);   // Ausblendzeit
     lv_table_set_col_width(_table, 4, 120);   // Folgezeit
 
-    // Header
-    lv_table_set_cell_value(_table, 0, 0, "Cue");
-    lv_table_set_cell_value(_table, 0, 1, "Name");
-    lv_table_set_cell_value(_table, 0, 2, "Ein");
-    lv_table_set_cell_value(_table, 0, 3, "Aus");
-    lv_table_set_cell_value(_table, 0, 4, "Folge");
-
     // Standard-Zellen-Style (LV_PART_ITEMS)
     lv_obj_set_style_bg_color(_table, C_SURFACE, LV_PART_ITEMS | LV_STATE_DEFAULT);
     lv_obj_set_style_text_color(_table, C_TEXT, LV_PART_ITEMS | LV_STATE_DEFAULT);
@@ -102,6 +94,8 @@ void CuesView::init(lv_obj_t* parent) {
     lv_obj_set_style_border_width(_table, 1, LV_PART_ITEMS | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_ver(_table, 11, LV_PART_ITEMS | LV_STATE_DEFAULT);
     lv_obj_set_style_pad_hor(_table, 8, LV_PART_ITEMS | LV_STATE_DEFAULT);
+
+    relabel();   // erst nach den Styles, sonst stimmt die Zeilenhöhe nicht
 
     // Draw-Callback: aktive Zeile hervorheben
     lv_obj_add_event_cb(_table, [](lv_event_t* e) {
@@ -145,6 +139,13 @@ void CuesView::init(lv_obj_t* parent) {
     lv_obj_add_flag(_table, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
 }
 
+void CuesView::relabel() {
+    static const char* const HEAD[] = { "Cue", "Name", "Ein", "Aus", "Folge" };
+    for (int i = 0; i < 5; i++) lv_table_set_cell_value(_table, 0, i, T(HEAD[i]));
+    lv_label_set_text_fmt(_lblActive, T("Aktiv: %s"),    _active[0] ? _active : "--");
+    lv_label_set_text_fmt(_lblNext,   T("Nächster: %s"), _next[0]   ? _next   : "--");
+}
+
 void CuesView::update(const CueListData& data, const StatusData& status) {
     // Cue-Tabelle (Zeile 0 = Header, Daten ab Zeile 1)
     lv_table_set_row_count(_table, data.count + 1);
@@ -160,8 +161,10 @@ void CuesView::update(const CueListData& data, const StatusData& status) {
 }
 
 void CuesView::updateStatus(const StatusData& status) {
-    lv_label_set_text_fmt(_lblActive, "Aktiv: %s",  status.activeCue[0] ? status.activeCue : "--");
-    lv_label_set_text_fmt(_lblNext,   "Nächster: %s", status.pendingCue[0] ? status.pendingCue : "--");
+    strlcpy(_active, status.activeCue,  sizeof(_active));
+    strlcpy(_next,   status.pendingCue, sizeof(_next));
+    lv_label_set_text_fmt(_lblActive, T("Aktiv: %s"),    _active[0] ? _active : "--");
+    lv_label_set_text_fmt(_lblNext,   T("Nächster: %s"), _next[0]   ? _next   : "--");
 
     // Aktive Zeile markieren, die Tabelle selbst bleibt unangetastet
     bool changed = false;

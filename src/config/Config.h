@@ -70,6 +70,9 @@ public:
     uint8_t encPanDiv;
     uint8_t encTiltDiv;
 
+    // Sprache der Oberfläche, umschalten nur mit lang_set() (ui/Lang.h)
+    bool english;
+
     // Erster Start (kein WiFi konfiguriert)?
     bool needsWifiSetup() const { return ssid.isEmpty(); }
 

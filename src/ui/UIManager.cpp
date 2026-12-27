@@ -212,6 +212,17 @@ void UIManager::_lvgl_touch_cb(lv_indev_t* indev, lv_indev_data_t* data) {
     } else {
         data->state = LV_INDEV_STATE_RELEASED;
     }
+#ifdef UI_DEBUG
+    // Jede echte Berührung melden: So fallen falsche Berührungen auf
+    static uint32_t since = 0;
+    if (_ts.isTouched && !since) {
+        since = millis();
+        Serial.printf("[Touch] an  %d,%d (roh %d,%d, %d Finger)\n", _last_touch_x, _last_touch_y, _ts.points[0].x, _ts.points[0].y, _ts.touches);
+    } else if (!_ts.isTouched && since) {
+        Serial.printf("[Touch] aus %d,%d nach %u ms\n", _last_touch_x, _last_touch_y, (unsigned)(millis() - since));
+        since = 0;
+    }
+#endif
 }
 
 // ── Display initialisieren ────────────────────────────────────

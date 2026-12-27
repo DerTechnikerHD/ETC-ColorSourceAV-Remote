@@ -1,4 +1,5 @@
 #include "Theme.h"
+#include "Lang.h"
 
 extern "C" {
 extern const lv_font_t font_umlaut_14, font_umlaut_16, font_umlaut_20, font_umlaut_24;
@@ -53,7 +54,7 @@ lv_obj_t* ui_box(lv_obj_t* parent, int x, int y, int w, int h, lv_color_t bg) {
 
 lv_obj_t* ui_label(lv_obj_t* parent, const char* text, const lv_font_t* font, lv_color_t color) {
     lv_obj_t* l = lv_label_create(parent);
-    lv_label_set_text(l, text);
+    lang_label(l, text);
     lv_obj_set_style_text_font(l, font, 0);
     lv_obj_set_style_text_color(l, color, 0);
     return l;

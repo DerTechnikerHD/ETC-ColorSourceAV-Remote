@@ -8,6 +8,7 @@ public:
     void init(lv_obj_t* parent);
     void update(const CueListData& data, const StatusData& status);
     void updateStatus(const StatusData& status);   // nur Info-Leiste + aktive Zeile
+    void relabel();   // Tabellenkopf und Infozeile in der aktuellen Sprache
     lv_obj_t* root() { return _root; }
 private:
     CuesView() {}
@@ -18,4 +19,6 @@ private:
     lv_obj_t* _btnGo     = nullptr;
     lv_obj_t* _btnBack   = nullptr;
     lv_obj_t* _btnPause  = nullptr;
+    char _active[16] = "";
+    char _next[16]   = "";
 };

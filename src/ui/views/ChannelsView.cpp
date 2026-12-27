@@ -1,5 +1,6 @@
 #include "ChannelsView.h"
 #include "../Theme.h"
+#include "../Lang.h"
 #include "../../api/ColorSourceAPI.h"
 #include <string.h>
 #include <stdio.h>
@@ -52,7 +53,7 @@ void ChannelsView::init(lv_obj_t* parent) {
 
     // Platzhalter-Text bis Patch geladen
     _lblNoPatch = lv_label_create(_root);
-    lv_label_set_text(_lblNoPatch,
+    lang_label(_lblNoPatch,
         "Noch keine Konsole verbunden.\n\n"
         "Unter Einstellungen das WLAN wählen\n"
         "und die Konsole suchen.");
@@ -95,8 +96,7 @@ void ChannelsView::_rebuildGrid() {
     memset(_cellNameLbl,  0, sizeof(_cellNameLbl));
 
     if (_patchCount == 0) {
-        lv_label_set_text(_lblNoPatch,
-            "Der Patch der Konsole ist leer.");
+        lv_label_set_text(_lblNoPatch, T("Der Patch der Konsole ist leer."));
         lv_obj_remove_flag(_lblNoPatch, LV_OBJ_FLAG_HIDDEN);
         return;
     }

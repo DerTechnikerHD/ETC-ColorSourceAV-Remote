@@ -16,6 +16,8 @@ void Config::begin() {
     encPanDiv  = _prefs.getUChar("enc_pan_div",  2);
     encTiltDiv = _prefs.getUChar("enc_tilt_div", 2);
 
+    english = _prefs.getUChar("lang", 0) == 1;
+
     _prefs.end();
 }
 
@@ -34,6 +36,7 @@ void Config::save() {
 
     _prefs.putUChar("enc_pan_div",  encPanDiv);
     _prefs.putUChar("enc_tilt_div", encTiltDiv);
+    _prefs.putUChar("lang", english ? 1 : 0);
 
     _prefs.end();
 }

@@ -28,6 +28,7 @@ auf dem Display-Board Guition ESP32-8048S043 (ESP32-S3, 800×480).
 - Jeder Kanal leuchtet in der Farbe und Helligkeit seines Scheinwerfers
 - Blackout, Ton aus, Video aus und Pause sind auf jeder Seite erreichbar
 - Findet die Konsole selbst im WLAN
+- Deutsch und Englisch, umschaltbar in den Einstellungen
 - Was die Tasten am Gehäuse auslösen, lässt sich in den Einstellungen wählen
 
 <img src="docs/bilder/tasten.png" width="50%" alt="Einstellungen: Belegung der Tasten">
