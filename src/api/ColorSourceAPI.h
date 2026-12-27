@@ -35,7 +35,8 @@ public:
     void begin(const String& baseUrl);
     void setBaseUrl(const String& url);
 
-    // Steuerbefehle (thread-sicher, von beliebigem Task aufrufbar)
+    // Steuerbefehle (thread-sicher, von beliebigem Task aufrufbar),
+    // auch CMD_CHANNEL_PREV und CMD_CHANNEL_NEXT
     void sendCmd(const char* path);
     void sendCmdFmt(const char* fmt, ...);  // printf-style
     // Für Regler: nur der neueste Wert zählt, ältere werden überschrieben.
@@ -67,11 +68,12 @@ private:
     void _runTask();
     bool _httpGet(const char* path, String& response);
     void _parseStatus(const String& json);
-    void _parseChannels(const String& json);
+    bool _parseChannels(const String& json);
     void _parsePlaybacks(const String& json);
     void _parseCueList(const String& json);
-    void _parsePatch(const String& json);
+    bool _parsePatch(const String& json);
     void _drainCmdQueue();
+    void _stepChannel(int dir);
     void _pollForFader();
 
     String      _baseUrl;
@@ -79,6 +81,10 @@ private:
     volatile bool _connected = false;
     volatile bool _probe     = false;   // neue Adresse: Ergebnis in jedem Fall melden
     bool        _patchDirty = true;
+
+    ChannelsData _channels{};                 // letzte Antwort
+    bool        _level255 = false;            // Pegel kommen als 0–255 statt 0–100
+    bool        _patched[MAX_CHANNELS] = {};  // belegte Kanäle, alle false = unbekannt
 
     char        _latest[CMD_MAX_LEN] = "";   // leer = nichts zu senden
 

@@ -11,7 +11,8 @@ static const int GAP    = 4;   // Abstand zwischen Fadern
 
 void PlaybacksView::_go_cb(lv_event_t* e) {
     int apiIdx = (int)(intptr_t)lv_event_get_user_data(e);
-    ColorSourceAPI::instance().sendCmdFmt("cs/playback/%d/execute", apiIdx + 1);
+    ColorSourceAPI::instance().sendCmdFmt("cs/playback/%d/activate", apiIdx + 1);   // nur die Helligkeit
+    ColorSourceAPI::instance().sendCmdFmt("cs/playback/%d/execute", apiIdx + 1);    // nur Farbe, Position und der Rest
 }
 
 void PlaybacksView::_fader_select_cb(lv_event_t* e) {
@@ -91,11 +92,11 @@ void PlaybacksView::_rebuild(const PlaybacksData& data) {
     memset(_faderNames,   0, sizeof(_faderNames));
     memset(_faderGoBtns,  0, sizeof(_faderGoBtns));
 
-    // Aktive Playbacks bestimmen (contentFlags > 0)
+    // Aktive Playbacks bestimmen
     int activeApiIdx[MAX_PLAYBACKS];
     _activeCount = 0;
     for (int i = 0; i < data.count && i < MAX_PLAYBACKS; i++) {
-        if (data.playbacks[i].contentFlags > 0) {
+        if (data.playbacks[i].used) {
             activeApiIdx[_activeCount] = i;
             _slotApiIdx[_activeCount]  = i;
             _activeCount++;
@@ -235,7 +236,7 @@ void PlaybacksView::update(const PlaybacksData& data) {
     // Bitmask der aktiven Playbacks → nur bei Änderung neu aufbauen
     uint16_t newMask = 0;
     for (int i = 0; i < data.count && i < MAX_PLAYBACKS; i++) {
-        if (data.playbacks[i].contentFlags > 0) newMask |= (uint16_t)(1u << i);
+        if (data.playbacks[i].used) newMask |= (uint16_t)(1u << i);
     }
     if (newMask != _lastContentMask) {
         _lastContentMask = newMask;

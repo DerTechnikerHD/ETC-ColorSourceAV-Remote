@@ -148,7 +148,7 @@ static std::deque<int> s_presses;
 static int s_fader = -1;
 static uint32_t s_faderTouched = 0;
 
-void Buttons::begin() {}
+void Buttons::begin() { _connected = true; }
 void Buttons::update() {
     while (!s_presses.empty()) {
         int i = s_presses.front();
@@ -157,7 +157,7 @@ void Buttons::update() {
         else if (_cbPress) _cbPress(i);
     }
 }
-void Fader::begin() {}
+void Fader::begin() { _connected = true; }
 void Fader::update() {
     if (s_fader == _lastLevel) return;
     _lastLevel = s_fader;

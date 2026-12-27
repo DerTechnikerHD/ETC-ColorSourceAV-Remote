@@ -21,7 +21,7 @@ struct StatusData {
     bool     ind1;
     bool     ind2;
     bool     sleeping;
-    int      nextCue;       // Intern ×10 → Anzeige: nextCue / 10.0f
+    int      nextCue;       // Nummer, die der nächste gespeicherte Cue bekäme, ×10
     char     activeCue[16];
     char     pendingCue[16];
     int      page;
@@ -45,7 +45,7 @@ struct ChannelsData {
 struct PlaybackData {
     int  level;             // 0–255 (Fader-Position)
     char text[24];
-    int  contentFlags;      // > 0 → hat Inhalt
+    bool used;              // belegt
 };
 
 // ── Alle Playbacks zusammen ──────────────────────────────────
@@ -79,7 +79,7 @@ struct PatchDevice {
     int  space;             // DMX-Universum (1–5)
     int  footprint;         // Anzahl DMX-Kanäle
     int  zone;
-    float x, y;             // Position (0.0 - 1.0)
+    float x, y;             // Position (0.0 - 1.0), x < 0: steht nicht im Bühnenplan
     bool hasPanTilt;        // true wenn Moving Light (footprint > 4 + model enthält "moving"/"pan")
 };
 
@@ -87,6 +87,7 @@ struct PatchDevice {
 struct PatchData {
     PatchDevice devices[MAX_DEVICES];
     int         count;
+    int         cols, rows; // Raster des Bühnenplans, 0 = freie Positionen
 };
 
 // ── Aktiver Tab (für kontextsensitives Polling) ──────────────

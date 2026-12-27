@@ -41,17 +41,21 @@ void StageView::updatePatch(const PatchData& data) {
 
     _patchCount = data.count < MAX_CHANNELS ? data.count : MAX_CHANNELS;
     lv_obj_set_hidden(_lblEmpty, _patchCount > 0);
+    // Im Raster des Pults müssen bis zu 16 × 8 Symbole nebeneinander passen
+    int size = ICON_SIZE;
+    if (data.cols) size = LV_MIN(size, LV_MIN(CONTENT_W / data.cols, CONTENT_H / data.rows) - 2);
     for (int i = 0; i < _patchCount; i++) {
         const auto& dev = data.devices[i];
         _channelMap[i] = dev.channel;
+        if (dev.x < 0) continue;
 
         lv_obj_t* obj = lv_obj_create(_stageCont);
-        lv_obj_set_size(obj, ICON_SIZE, ICON_SIZE);
+        lv_obj_set_size(obj, size, size);
         
         // Positionierung (X/Y sind 0.0 - 1.0)
         // Wir lassen etwas Rand (22px) damit die Icons nicht halb aus dem Bild hängen
-        int x = (int)(dev.x * (CONTENT_W - ICON_SIZE));
-        int y = (int)(dev.y * (CONTENT_H - ICON_SIZE));
+        int x = (int)(dev.x * (CONTENT_W - size));
+        int y = (int)(dev.y * (CONTENT_H - size));
         lv_obj_set_pos(obj, x, y);
 
         lv_obj_set_style_bg_color(obj, C_SURFACE, 0);
@@ -82,7 +86,7 @@ void StageView::update(const ChannelsData& data) {
         lv_color_t col = (ch.r > 10 || ch.g > 10 || ch.b > 10) ? lv_color_make(ch.r, ch.g, ch.b) : C_TUNGSTEN;
         lv_color_t bg  = lv_color_mix(col, C_SURFACE, ch.level * 255 / 100);
         lv_obj_set_style_bg_color(_cells[i], bg, 0);
-        lv_obj_set_style_text_color(_cellLabels[i], (bg.red * 77 + bg.green * 150 + bg.blue * 29) / 256 > 130 ? C_ON_ACCENT : C_TEXT, 0);
+        lv_obj_set_style_text_color(_cellLabels[i], ui_text_on(bg), 0);
         lv_obj_set_style_border_color(_cells[i], ch.selected ? C_ACCENT : C_BORDER_HL, 0);
         lv_obj_set_style_border_width(_cells[i], ch.selected ? 4 : 2, 0);
     }

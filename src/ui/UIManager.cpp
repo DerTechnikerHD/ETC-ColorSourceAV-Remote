@@ -10,6 +10,7 @@
 #include <esp_async_memcpy.h>
 #endif
 #include <Wire.h>
+#include "../hardware/I2CBus.h"
 #include <driver/gpio.h>
 #include <driver/ledc.h>
 #include <TAMC_GT911.h>
@@ -179,7 +180,10 @@ void ui_debug_report() {
 
 // ── Touch-Callback für LVGL ───────────────────────────────────
 void UIManager::_lvgl_touch_cb(lv_indev_t* indev, lv_indev_data_t* data) {
-    _ts.read();
+    {   // Bus gerade von einem Modul belegt: letzter Stand gilt weiter
+        I2CBus::Lock lock(I2C_WAIT_MS);
+        if (lock) _ts.read();
+    }
 #ifdef UI_DEBUG
     _reads++;
     if (_ts.touches > 5) _garbage++;

@@ -3,7 +3,9 @@
 #include "../Lang.h"
 #include "../../config/Config.h"
 #include "../../api/ColorSourceAPI.h"
+#include "../../hardware/Buttons.h"
 #include "../../hardware/Encoders.h"
+#include "../../hardware/Fader.h"
 #include "../../hardware/FaderTarget.h"
 #include "../../network/ConsoleDiscovery.h"
 #include "MainLayout.h"
@@ -204,6 +206,9 @@ void SettingsView::_tick(lv_timer_t*) {
         shown = wifi;
         lv_label_set_text(v._lblWifi, wifi);
     }
+
+    lv_obj_set_hidden(v._lblNoButtons, Buttons::instance().connected());
+    lv_obj_set_hidden(v._lblNoFader, Fader::instance().connected());
 }
 
 // ── WLAN ─────────────────────────────────────────────────────────
@@ -240,6 +245,10 @@ void SettingsView::_buildButtons(lv_obj_t* p) {
         }, LV_EVENT_VALUE_CHANGED, (void*)(intptr_t)i);
     }
     _fillButtons();
+
+    _lblNoButtons = ui_label(p, "Tastenmodul nicht gefunden", &font_m, C_TEXT_DIM);
+    lv_obj_set_pos(_lblNoButtons, PAD, 256);
+    lv_obj_add_flag(_lblNoButtons, LV_OBJ_FLAG_HIDDEN);   // _tick() zeigt ihn bei Bedarf
 }
 
 void SettingsView::_fillButtons() {
@@ -305,6 +314,10 @@ void SettingsView::_buildEncoders(lv_obj_t* p) {
         Config::instance().save();
     }, LV_EVENT_VALUE_CHANGED, nullptr);
     _fillFader();
+
+    _lblNoFader = ui_label(p, "Fadermodul nicht gefunden", &font_m, C_TEXT_DIM);
+    lv_obj_set_pos(_lblNoFader, PAD, 322);
+    lv_obj_add_flag(_lblNoFader, LV_OBJ_FLAG_HIDDEN);     // _tick() zeigt ihn bei Bedarf
 }
 
 // Reihenfolge wie FaderMode, danach die Playbacks
