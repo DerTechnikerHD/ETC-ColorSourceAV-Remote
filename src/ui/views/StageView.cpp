@@ -82,7 +82,7 @@ void StageView::update(const ChannelsData& data) {
         lv_color_t col = (ch.r > 10 || ch.g > 10 || ch.b > 10) ? lv_color_make(ch.r, ch.g, ch.b) : C_TUNGSTEN;
         lv_color_t bg  = lv_color_mix(col, C_SURFACE, ch.level * 255 / 100);
         lv_obj_set_style_bg_color(_cells[i], bg, 0);
-        lv_obj_set_style_text_color(_cellLabels[i], (bg.red * 77 + bg.green * 150 + bg.blue * 29) / 256 > 130 ? C_ON_ACCENT : C_TEXT, 0);
+        lv_obj_set_style_text_color(_cellLabels[i], ui_text_on(bg), 0);
         lv_obj_set_style_border_color(_cells[i], ch.selected ? C_ACCENT : C_BORDER_HL, 0);
         lv_obj_set_style_border_width(_cells[i], ch.selected ? 4 : 2, 0);
     }

@@ -232,15 +232,17 @@ void ChannelsView::_updateCell(int idx, const ChannelData& ch) {
         lv_color_t col = (ch.r > 10 || ch.g > 10 || ch.b > 10) ? lv_color_make(ch.r, ch.g, ch.b) : C_TUNGSTEN;
         lv_obj_set_height(_cellBars[idx], _clamp(ch.level * inner / 100, 3, inner));
         lv_obj_set_style_border_color(_cellBars[idx], col, 0);
-        lv_obj_set_style_bg_color(_cellBars[idx], lv_color_mix(col, C_SURFACE, 110), 0);  // gedämpft: Text bleibt lesbar
+        lv_obj_set_style_bg_color(_cellBars[idx], ui_light_fill(col), 0);
     }
 
     lv_label_set_text_fmt(_cellLevelLbl[idx], "%d", ch.level);
     lv_obj_set_style_text_color(_cellLevelLbl[idx], ch.level > 0 ? C_TEXT : C_MUTED, 0);
+    if (_cellNameLbl[idx]) lv_obj_set_style_text_color(_cellNameLbl[idx], ch.level > 0 ? C_TEXT : C_TEXT_DIM, 0);
 
     lv_obj_set_style_border_color(_cells[idx], ch.selected ? C_ACCENT : C_BORDER, 0);
     lv_obj_set_style_bg_color(_cells[idx], ch.selected ? C_HIGHLIGHT : C_SURFACE, 0);
-    lv_obj_set_style_text_color(_cellChanLbl[idx], ch.selected ? C_ACCENT : C_TEXT, 0);
+    // Reicht die Füllung bis zur Nummer, wäre Bernstein schlecht lesbar. Der Rahmen zeigt die Auswahl weiter an.
+    lv_obj_set_style_text_color(_cellChanLbl[idx], ch.selected && ch.level < 55 ? C_ACCENT : C_TEXT, 0);
 }
 
 // ── Fader-Feedback ───────────────────────────────────────────────

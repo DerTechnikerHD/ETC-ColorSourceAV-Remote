@@ -73,3 +73,16 @@ lv_obj_t* ui_button(lv_obj_t* parent, const char* text, int w, int h,
     lv_obj_center(ui_label(b, text, &font_m, kind == BTN_PRIMARY ? C_ON_ACCENT : C_TEXT));
     return b;
 }
+
+// ── Lesbarkeit auf Scheinwerferfarben ────────────────────────
+
+lv_color_t ui_light_fill(lv_color_t light) {
+    // 43 %, helle Farben 30 %: helle Schrift hat damit auf jeder Farbe mindestens 4,5:1
+    return lv_color_mix(light, C_SURFACE, lv_color_luminance(light) > 140 ? 77 : 110);
+}
+
+lv_color_t ui_text_on(lv_color_t bg) {
+    // Quadrate nähern die wahrgenommene Helligkeit an. Ab 18 % ist dunkle Schrift besser lesbar.
+    const uint32_t y = (21u * bg.red * bg.red + 72u * bg.green * bg.green + 7u * bg.blue * bg.blue) / 100;
+    return y > 65025u * 18 / 100 ? C_ON_ACCENT : C_TEXT;
+}
