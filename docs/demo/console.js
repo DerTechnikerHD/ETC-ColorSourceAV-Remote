@@ -115,7 +115,8 @@ export class DemoConsole {
       else if (a === "pause") this.paused = !this.paused;
       else if (this.page === 1 && this.playbacks[a - 1]) {
         const pb = this.playbacks[a - 1];
-        if (b === "execute") pb.goal = pb.goal > 0 ? 0 : 1;
+        // execute startet am Pult nur Farbe, Position usw. Die Demo zeigt beides mit dem Pegel.
+        if (b === "activate") pb.goal = pb.goal > 0 ? 0 : 1;
         else if (b === "level") pb.level = pb.goal = Math.max(0, Math.min(1, +c));
       }
     } else if (group === "color" && a === "hs") {

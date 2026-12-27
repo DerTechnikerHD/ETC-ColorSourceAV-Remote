@@ -74,6 +74,10 @@ Touch (Core 1), MCP23017 und ADS1115 (Core 0) teilen sich `Wire` samt Empfangspu
 
 Die Konsole hat dafür keinen Befehl. `CMD_CHANNEL_PREV` und `CMD_CHANNEL_NEXT` (`Config.h`) sind eigene Namen, `ColorSourceAPI::_stepChannel()` holt die Auswahl und sendet `cs/chan/select`.
 
+### GO am Playback
+
+Schickt `activate` und danach `execute`. Laut ETC-Hilfe zum [Playback Toy](https://www.etcconnect.com/webdocs/Controls/ColorSourceAV_onlinehelp/en/Content/ButtonPlaybackToy.html) startet das eine nur die Helligkeit, das andere nur Farbe, Position usw. An einer echten Konsole noch nicht erprobt.
+
 ### Konsolensuche
 
 `ConsoleDiscovery` durchsucht das eigene /24-Netz auf dem Konsolen-Port und prüft `/cs/get/status`. `SettingsView` startet sie auf Knopfdruck und selbstständig, wenn die Konsole 10 s fehlt (höchstens jede Minute). Automatisch verbunden wird nur bei genau einem Treffer.

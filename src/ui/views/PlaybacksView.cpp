@@ -11,7 +11,8 @@ static const int GAP    = 4;   // Abstand zwischen Fadern
 
 void PlaybacksView::_go_cb(lv_event_t* e) {
     int apiIdx = (int)(intptr_t)lv_event_get_user_data(e);
-    ColorSourceAPI::instance().sendCmdFmt("cs/playback/%d/execute", apiIdx + 1);
+    ColorSourceAPI::instance().sendCmdFmt("cs/playback/%d/activate", apiIdx + 1);   // nur die Helligkeit
+    ColorSourceAPI::instance().sendCmdFmt("cs/playback/%d/execute", apiIdx + 1);    // nur Farbe, Position und der Rest
 }
 
 void PlaybacksView::_fader_select_cb(lv_event_t* e) {
