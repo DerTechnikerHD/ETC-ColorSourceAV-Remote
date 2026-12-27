@@ -2,10 +2,13 @@
 #include <Arduino.h>
 
 // ═══════════════════════════════════════════════════════════════
-//  Buttons.h  –  4 physische Taster mit Debounce + Long-Press
+//  Buttons.h  –  4 Taster am MCP23017 mit Debounce + Long-Press
+//
+//  Fehlt das Modul, bleibt alles andere in Betrieb. Es wird alle
+//  I2C_RETRY_MS neu gesucht, ein Wackelkontakt heilt also von selbst.
 // ═══════════════════════════════════════════════════════════════
 
-#define NUM_BUTTONS 2   // Nur IO10 + IO18 verfügbar (Board-Constraint)
+#define NUM_BUTTONS 4
 
 class Buttons {
 public:
@@ -14,7 +17,7 @@ public:
         return inst;
     }
 
-    void begin();
+    void begin();   // erst nach UIManager::begin(), das richtet den I²C-Bus ein
 
     // Callbacks: idx = 0–3 (Button 1–4)
     typedef void (*PressCallback)(int idx);
@@ -26,15 +29,21 @@ public:
     // Regelmäßig aufrufen (alle 10ms)
     void update();
 
+    bool connected() const { return _connected; }   // Modul gefunden?
+
 private:
     Buttons() {}
 
-    static const int8_t PINS[NUM_BUTTONS];
+    bool _connect();
+    bool _read(uint8_t& pressed);   // Bit i = Taste i gedrückt
+
+    volatile bool _connected = false;
+    uint8_t       _errors    = 0;
+    uint32_t      _lastTry   = 0;
 
     struct BtnState {
         bool     raw      = false;
         bool     debounced = false;
-        bool     lastDebounced = false;
         uint32_t lastChange = 0;
         uint32_t pressStart = 0;
         bool     longFired  = false;

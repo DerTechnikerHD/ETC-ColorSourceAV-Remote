@@ -176,13 +176,6 @@ void setup() {
     Encoders::instance().onPan(onPanDelta);
     Encoders::instance().onTilt(onTiltDelta);
 
-    Fader::instance().begin();
-    Fader::instance().onChange(FaderTarget::onMoved);
-
-    Buttons::instance().begin();
-    Buttons::instance().onPress(onButtonPress);
-    Buttons::instance().onLongPress(onButtonLongPress);
-
     // API-Callbacks registrieren
     ColorSourceAPI::instance().onStatus(onStatus);
     ColorSourceAPI::instance().onChannels(onChannels);
@@ -193,6 +186,14 @@ void setup() {
 
     // UI initialisieren (startet UI-Task auf Core 1)
     UIManager::instance().begin();
+
+    // Taster- und Fadermodul hängen am I²C-Bus, den UIManager für den Touch einrichtet
+    Fader::instance().begin();
+    Fader::instance().onChange(FaderTarget::onMoved);
+
+    Buttons::instance().begin();
+    Buttons::instance().onPress(onButtonPress);
+    Buttons::instance().onLongPress(onButtonLongPress);
 
     // API starten (startet API-Task auf Core 0) – nach UI!
     ColorSourceAPI::instance().begin(Config::instance().getBaseUrl());

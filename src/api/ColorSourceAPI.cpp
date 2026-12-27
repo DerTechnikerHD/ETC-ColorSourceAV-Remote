@@ -1,4 +1,5 @@
 #include "ColorSourceAPI.h"
+#include "../config/Config.h"
 #include "../hardware/Fader.h"
 #include "../hardware/FaderTarget.h"
 #include <HTTPClient.h>
@@ -161,6 +162,8 @@ void ColorSourceAPI::_drainCmdQueue() {
     char buf[CMD_MAX_LEN];
     while (xQueueReceive(_cmdQueue, buf, 0) == pdTRUE) {
         if (!_connected) continue;   // verwerfen, damit kein GO oder Blackout verspätet losgeht
+        if (strcmp(buf, CMD_CHANNEL_PREV) == 0) { _stepChannel(-1); continue; }
+        if (strcmp(buf, CMD_CHANNEL_NEXT) == 0) { _stepChannel(+1); continue; }
         String resp;
         _httpGet(buf, resp);   // Ergebnis ignorieren
     }
@@ -174,6 +177,34 @@ void ColorSourceAPI::_drainCmdQueue() {
     if (buf[0] && _connected) {
         String resp;
         _httpGet(buf, resp);
+    }
+}
+
+// Kanal vor oder zurück. Die Konsole hat dafür keinen Befehl, deshalb erst die Auswahl
+// holen: Sie kann an der Konsole selbst geändert worden sein. Sind mehrere gewählt, geht
+// es vor dem ersten oder hinter dem letzten weiter, am Ende wieder von vorn.
+void ColorSourceAPI::_stepChannel(int dir) {
+    String resp;
+    if (!_httpGet("/cs/get/channels", resp) || !_parseChannels(resp)) return;
+    const int n = _channels.count;
+
+    bool known = false;                          // ohne Patch zählen alle Kanäle
+    for (int i = 0; i < n; i++) known |= _patched[i];
+
+    int from = dir > 0 ? -1 : n;                 // nichts gewählt: erster oder letzter
+    for (int i = 0; i < n; i++) {
+        if (!_channels.channels[i].selected) continue;
+        from = i;
+        if (dir < 0) break;
+    }
+
+    for (int k = 1; k <= n; k++) {
+        int i = ((from + dir * k) % n + n) % n;
+        if (known && !_patched[i]) continue;
+        char path[32];
+        snprintf(path, sizeof(path), "cs/chan/select/%d", i + 1);   // API: 1-basiert
+        _httpGet(path, resp);
+        return;
     }
 }
 
@@ -248,11 +279,12 @@ void ColorSourceAPI::_parseStatus(const String& json) {
     if (_cbStatus) _cbStatus(s);
 }
 
-void ColorSourceAPI::_parseChannels(const String& json) {
+bool ColorSourceAPI::_parseChannels(const String& json) {
     JsonDocument doc;
-    if (deserializeJson(doc, json) != DeserializationError::Ok) return;
+    if (deserializeJson(doc, json) != DeserializationError::Ok) return false;
 
-    ChannelsData cd{};
+    ChannelsData& cd = _channels;
+    cd = {};
     JsonArray arr = doc["channels"].as<JsonArray>();
     for (JsonObject ch : arr) {
         int idx = ch["channel"] | -1;
@@ -267,6 +299,7 @@ void ColorSourceAPI::_parseChannels(const String& json) {
     }
 
     if (_cbChannels) _cbChannels(cd);
+    return true;
 }
 
 void ColorSourceAPI::_parsePlaybacks(const String& json) {
@@ -342,6 +375,12 @@ void ColorSourceAPI::_parsePatch(const String& json) {
         i++;
     }
     pd.count = i;
+
+    memset(_patched, 0, sizeof(_patched));
+    for (int k = 0; k < pd.count; k++) {
+        int ch = pd.devices[k].channel;
+        if (ch >= 0 && ch < MAX_CHANNELS) _patched[ch] = true;
+    }
 
     if (_cbPatch) _cbPatch(pd);
 }

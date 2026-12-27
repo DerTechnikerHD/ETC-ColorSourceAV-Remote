@@ -17,7 +17,8 @@ auf dem Display-Board Guition ESP32-8048S043 (ESP32-S3, 800×480).
 | Display, Touch, Menüs, WLAN | auf dem Gerät getestet |
 | Befehle und Anzeigen der Konsole | nur mit Demo-Daten getestet |
 | Automatische Konsolensuche | läuft im WLAN, Fund einer echten Konsole ungetestet |
-| Taster, Encoder, Fader | noch nicht angeschlossen, ungetestet |
+| Taster und Fader über MCP23017 und ADS1115 | in der Firmware, ohne die echten Module ungetestet |
+| Drehencoder | noch nicht angeschlossen, ungetestet |
 
 ## Oberfläche
 
@@ -54,9 +55,23 @@ Modulen, die sich den I²C-Bus mit dem Touch teilen.
 | MCP23017-Modul | 1 | liest die Taster |
 | ADS1115-Modul | 1 | liest den Fader |
 
+An den Modulen:
+
+| Modul | Adresse | Anschluss |
+|---|---|---|
+| MCP23017 | 0x20 (A0, A1, A2 an GND) | Taster 1 bis 4 an GPA0 bis GPA3, jeweils gegen GND |
+| ADS1115 | 0x48 (ADDR an GND) | Schleifer des Schiebepotis an A0, die Enden an 3,3 V und GND |
+
+Beide Module mit 3,3 V versorgen, nicht mit 5 V. Die Firmware sucht sie beim Start. Fehlt eines, läuft
+alles andere normal weiter, die Einstellungen zeigen einen Hinweis und die Suche wiederholt sich alle
+5 Sekunden.
+
+Ab Werk sind die Taster belegt wie in der Tabelle oben. Wer schon Einstellungen gespeichert hat, behält
+seine Belegung und wählt „Kanal zurück“ und „Kanal vor“ unter Einstellungen → Tasten. Die Konsole kennt
+dafür keinen eigenen Befehl, deshalb liest die Fernbedienung die Auswahl und wählt den Nachbarkanal.
+
 **Noch nicht nachgebaut.** Der Plan beruht auf dem Schaltplan der 5-Zoll-Version des Boards, die
-Pins vor dem Löten bitte nachmessen. Die Firmware unterstützt die beiden Module und „Kanal zurück
-und vor“ noch nicht, sie erwartet derzeit zwei Taster direkt an IO10 und IO18.
+Pins vor dem Löten bitte nachmessen. Mit den echten Modulen ist die Firmware noch nicht getestet.
 
 **Idee: Motorfader.** Er fährt beim Wechsel von Kanal, Playback oder Cue selbst auf den richtigen Wert.
 Die Browser-Demo zeigt das schon. Auf dem Gerät fehlen noch der Fader und seine Motorsteuerung.

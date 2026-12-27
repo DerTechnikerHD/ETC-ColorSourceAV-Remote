@@ -47,5 +47,7 @@ private:
     lv_obj_t* _lblBtn[4] = {};
     lv_obj_t* _ddBtn[4]  = {};
     lv_obj_t* _btnLang[2] = {};
+    lv_obj_t* _lblNoButtons = nullptr;       // nur sichtbar, wenn das Modul fehlt
+    lv_obj_t* _lblNoFader   = nullptr;
     bool      _autoSearch = false;
 };

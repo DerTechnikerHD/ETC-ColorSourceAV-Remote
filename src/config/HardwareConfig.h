@@ -9,7 +9,8 @@
 //    SD-CS:          IO10
 //  IO33–IO37 sind intern vom OPI-PSRAM belegt (nicht zugänglich).
 //  IO14/IO21 sind Display-Datenpins (intern auf LCD-Connector).
-//  IO19/IO20 sind Touch I2C (nicht frei nutzbar).
+//  IO19/IO20 sind Touch I2C, hier hängen auch die Module für
+//  Taster und Fader. IO10 und IO18 sind frei.
 // ═══════════════════════════════════════════════════════════════
 
 // ── Display: Auflösung & Takt ─────────────────────────────────
@@ -67,22 +68,21 @@
 #define PIN_ENC_TILT_B  17
 #define PIN_ENC_TILT_SW -1   // kein Push-Button
 
+// ── Module am I²C-Bus des Touch (IO19/IO20) ──────────────────
+//  Zugriff nur über hardware/I2CBus.h. Der Touch belegt 0x5D oder 0x14.
+#define MCP23017_ADDR   0x20 // Taster 1–4 an GPA0–GPA3, jeweils gegen GND
+#define ADS1115_ADDR    0x48 // Schleifer des Faders an A0
+#define I2C_WAIT_MS     20   // so lange auf den Bus warten
+#define I2C_MAX_ERRORS  10   // so viele Fehler nacheinander → Modul gilt als weg
+#define I2C_RETRY_MS    5000 // fehlendes Modul so oft neu suchen
+
 // ── Buttons ──────────────────────────────────────────────────
-//  Nur 2 Buttons möglich mit den verbleibenden freien Pins.
-//  BTN1 (GO):   IO10  – SD-CS-Klemme (ADC1_CH9, mit 10kΩ Pull-up auf Board)
-//  BTN2 (Back): IO18  – UART-Klemme
-#define PIN_BTN1        10   // GO
-#define PIN_BTN2        18   // Back
-#define PIN_BTN3        -1   // nicht verfügbar
-#define PIN_BTN4        -1   // nicht verfügbar
-#define BTN_ACTIVE_LOW  true
 #define BTN_DEBOUNCE_MS  10
 #define BTN_LONGPRESS_MS 800
 
 // ── Fader ─────────────────────────────────────────────────────
-//  Kein physischer Fader möglich: IO33–IO37 (ADC1) sind vom PSRAM
-//  belegt. Einziger freier ADC1-Pin (IO10) ist bereits für BTN1
-//  genutzt. Playback-Level-Steuerung erfolgt per Touch.
-#define PIN_FADER_A     -1
-#define PIN_FADER_B     -1
-#define FADER_DEADBAND   5
+//  3,3 V entsprechen rechnerisch 26400. Etwas Rand an beiden Enden,
+//  damit 0 und 100 % auch mit Toleranzen sicher erreicht werden.
+#define FADER_RAW_MIN    300
+#define FADER_RAW_MAX    25300
+#define FADER_DEADBAND   60  // ein Prozent sind 250

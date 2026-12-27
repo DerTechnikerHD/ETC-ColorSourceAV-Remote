@@ -10,12 +10,17 @@
 
 #define NVS_NAMESPACE "tifetc"
 
+// Eigene Befehle: Die Konsole kennt kein „nächster Kanal“, ColorSourceAPI
+// macht daraus cs/chan/select. So im NVS gespeichert, nicht ändern.
+#define CMD_CHANNEL_PREV "channel/prev"
+#define CMD_CHANNEL_NEXT "channel/next"
+
 // Standard-Belegung der 4 Buttons
-#define DEFAULT_BTN1 "cs/playback/go"
-#define DEFAULT_BTN2 "cs/playback/goback"
-#define DEFAULT_BTN3 "cs/key/blackout"
+#define DEFAULT_BTN1 CMD_CHANNEL_PREV
+#define DEFAULT_BTN2 CMD_CHANNEL_NEXT
 // Nicht clearchannels: das löscht die aktiven Kanäle, also das Licht
-#define DEFAULT_BTN4 "cs/key/clearselection"
+#define DEFAULT_BTN3 "cs/key/clearselection"
+#define DEFAULT_BTN4 "cs/key/blackout"
 
 // Verfügbare Button-Befehle (für Dropdown in SettingsView)
 struct ButtonOption {
@@ -27,6 +32,8 @@ static const ButtonOption BUTTON_OPTIONS[] = {
     { "GO",             "cs/playback/go"         },
     { "Zurück",           "cs/playback/goback"      },
     { "Pause",          "cs/playback/pause"       },
+    { "Kanal zurück",   CMD_CHANNEL_PREV          },
+    { "Kanal vor",      CMD_CHANNEL_NEXT          },
     { "Blackout",       "cs/key/blackout"         },
     { "Ton aus",        "cs/key/audiomute"        },
     { "Video aus",      "cs/key/videooff"         },
