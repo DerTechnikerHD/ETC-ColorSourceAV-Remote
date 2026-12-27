@@ -51,6 +51,10 @@ void theme_init(lv_display_t* disp);
 lv_style_t* style_surface();
 lv_style_t* style_label_heading();
 
+// Lesbarkeit auf Scheinwerferfarben: gedämpfte Kachelfüllung und passende Schriftfarbe
+lv_color_t ui_light_fill(lv_color_t light);
+lv_color_t ui_text_on(lv_color_t bg);
+
 // Container ohne Rand, Innenabstand, Rundung und Scrollen
 lv_obj_t* ui_box(lv_obj_t* parent, int x, int y, int w, int h, lv_color_t bg);
 lv_obj_t* ui_label(lv_obj_t* parent, const char* text, const lv_font_t* font, lv_color_t color);
