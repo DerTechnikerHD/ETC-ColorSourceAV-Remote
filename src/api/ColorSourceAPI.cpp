@@ -110,8 +110,7 @@ void ColorSourceAPI::_runTask() {
             lastPatch = now;
             String resp;
             if (_httpGet("/cs/get/patch", resp)) {
-                _parsePatch(resp);
-                _patchDirty = false;
+                if (_parsePatch(resp)) _patchDirty = false;   // sonst später noch einmal
             }
         }
 
@@ -258,13 +257,24 @@ bool ColorSourceAPI::_httpGet(const char* path, String& response) {
 
 // ── JSON-Parser ───────────────────────────────────────────────
 
+// Cue-Nummern und Zeiten kommen als Zahl ×10 (10 = Cue 1, 25 = 2,5 s), je nach
+// Softwareversion vielleicht auch als fertiger Text. Fehlt beides, bleibt out leer.
+static void _tenths(JsonVariantConst v, char* out, size_t len) {
+    if (v.is<int>()) {
+        int n = v.as<int>();
+        snprintf(out, len, n % 10 ? "%d.%d" : "%d", n / 10, abs(n % 10));
+    } else {
+        strlcpy(out, v | "", len);
+    }
+}
+
 void ColorSourceAPI::_parseStatus(const String& json) {
     JsonDocument doc;
     if (deserializeJson(doc, json) != DeserializationError::Ok) return;
 
     StatusData s{};
     strlcpy(s.fileName,   doc["fileName"]   | "", sizeof(s.fileName));
-    strlcpy(s.activeCue,  doc["activeCue"]  | "", sizeof(s.activeCue));
+    strlcpy(s.activeCue,  doc["activeCue"].isNull() ? "" : doc["activeCue"].as<String>().c_str(), sizeof(s.activeCue));   // Text oder Zahl
     strlcpy(s.pendingCue, doc["pendingCue"] | "", sizeof(s.pendingCue));
     s.blackout    = doc["blackout"]    | false;
     s.audioMuted  = doc["audioMuted"]  | false;
@@ -296,7 +306,11 @@ bool ColorSourceAPI::_parseChannels(const String& json) {
         cd.channels[idx].b        = ch["b"]     | 0;
         cd.channels[idx].selected = ch["selected"] | false;
         if (idx + 1 > cd.count) cd.count = idx + 1;
+        if (cd.channels[idx].level > 100) _level255 = true;
     }
+    // Ob das Pult 0–100 oder 0–255 meldet, ist nicht geklärt. Ein Wert über 100 verrät es.
+    if (_level255)
+        for (int i = 0; i < cd.count; i++) cd.channels[i].level = min(100, (cd.channels[i].level * 100 + 127) / 255);
 
     if (_cbChannels) _cbChannels(cd);
     return true;
@@ -313,7 +327,8 @@ void ColorSourceAPI::_parsePlaybacks(const String& json) {
     for (JsonObject pb : arr) {
         if (i >= MAX_PLAYBACKS) break;
         pd.playbacks[i].level        = pb["level"]        | 0;
-        pd.playbacks[i].contentFlags = pb["contentFlags"] | 0;
+        const char* type             = pb["contentType"]  | "";     // „Mem“, „Seq“ oder leer
+        pd.playbacks[i].used         = type[0] || (pb["contentFlags"] | 0) > 0;
         strlcpy(pd.playbacks[i].text, pb["text"] | "", sizeof(pd.playbacks[i].text));
         i++;
     }
@@ -333,11 +348,14 @@ void ColorSourceAPI::_parseCueList(const String& json) {
     int i = 0;
     for (JsonObject step : arr) {
         if (i >= MAX_CUE_STEPS) break;
-        strlcpy(cl.steps[i].cue,        step["cue"]        | "", sizeof(cl.steps[i].cue));
-        strlcpy(cl.steps[i].text,       step["text"]       | "", sizeof(cl.steps[i].text));
-        strlcpy(cl.steps[i].inTime,     step["inTime"]     | "", sizeof(cl.steps[i].inTime));
-        strlcpy(cl.steps[i].outTime,    step["outTime"]    | "", sizeof(cl.steps[i].outTime));
-        strlcpy(cl.steps[i].followTime, step["followTime"] | "", sizeof(cl.steps[i].followTime));
+        CueStep& c = cl.steps[i];
+        _tenths(step["cue"], c.cue, sizeof(c.cue));
+        strlcpy(c.text, step["text"] | "", sizeof(c.text));
+        // upTime usw. liest ETCs Weboberfläche, inTime usw. steht in unseren älteren Notizen
+        _tenths(step["upTime"].isNull()   ? step["inTime"]     : step["upTime"],   c.inTime,     sizeof(c.inTime));
+        _tenths(step["downTime"].isNull() ? step["outTime"]    : step["downTime"], c.outTime,    sizeof(c.outTime));
+        _tenths(step["waitTime"].isNull() ? step["followTime"] : step["waitTime"], c.followTime, sizeof(c.followTime));
+        if (strcmp(c.followTime, "0") == 0) c.followTime[0] = '\0';   // folgt nicht
         i++;
     }
     cl.count = i;
@@ -345,15 +363,63 @@ void ColorSourceAPI::_parseCueList(const String& json) {
     if (_cbCueList) _cbCueList(cl);
 }
 
-void ColorSourceAPI::_parsePatch(const String& json) {
+// Lage im Bühnenplan. Das Pult hat dafür ein Raster (topo, 16 Spalten), x und y an den
+// Geräten sind nur ein Rückfall. Fehlt beides, stehen die Geräte der Reihe nach.
+static void _placeDevices(PatchData& pd, JsonArrayConst topo, bool hasXY) {
+    const int COLS = 16;
+    int cell[MAX_CHANNELS];
+    for (int& c : cell) c = -1;
+    int c0 = COLS, c1 = -1, r0 = 1000, r1 = -1, i = 0;
+    for (JsonVariantConst t : topo) {
+        int ch = t["channel"] | -1, col = i % COLS, row = i / COLS;
+        i++;
+        if (ch < 0 || ch >= MAX_CHANNELS || cell[ch] >= 0) continue;
+        cell[ch] = row * COLS + col;
+        c0 = min(c0, col); c1 = max(c1, col);
+        r0 = min(r0, row); r1 = max(r1, row);
+    }
+    if (c1 < 0 && hasXY) return;
+    if (c1 < 0) {
+        int n = 0;
+        for (int d = 0; d < pd.count; d++) {
+            int ch = pd.devices[d].channel;
+            if (ch >= 0 && ch < MAX_CHANNELS && cell[ch] < 0) cell[ch] = n++;
+        }
+        c0 = r0 = 0;
+        c1 = n > 40 ? 15 : n > 8 ? 9 : 7;        // Reihen von 16, 10 oder 8
+        for (int& c : cell) if (c >= 0) c = c / (c1 + 1) * COLS + c % (c1 + 1);
+        r1 = n ? (n - 1) / (c1 + 1) : 0;
+    }
+
+    // Nur der belegte Ausschnitt, damit die Symbole groß bleiben
+    pd.cols = c1 - c0 + 1;
+    pd.rows = r1 - r0 + 1;
+    for (int d = 0; d < pd.count; d++) {
+        PatchDevice& dev = pd.devices[d];
+        dev.x = dev.y = -1;
+        if (dev.channel < 0 || dev.channel >= MAX_CHANNELS || cell[dev.channel] < 0) continue;
+        int& c = cell[dev.channel];
+        dev.x = pd.cols > 1 ? (float)(c % COLS - c0) / (pd.cols - 1) : 0.5f;
+        dev.y = pd.rows > 1 ? (float)(c / COLS - r0) / (pd.rows - 1) : 0.5f;
+        c = -1;                                  // mehrere Geräte auf einem Kanal: ein Symbol
+    }
+}
+
+bool ColorSourceAPI::_parsePatch(const String& json) {
     JsonDocument doc;
-    if (deserializeJson(doc, json) != DeserializationError::Ok) return;
+    // Am Pult rund 315.000 Zeichen, fast alles davon die Belegung jeder DMX-Adresse
+    JsonDocument filter;
+    for (const char* k : { "channel", "dmx", "space", "footprint", "zone", "x", "y", "manufacturer", "model" })
+        filter["devices"][0][k] = true;
+    filter["topo"][0]["channel"] = true;
+    if (deserializeJson(doc, json, DeserializationOption::Filter(filter)) != DeserializationError::Ok) return false;
 
     // ~9 KB: zu groß für den Task-Stack (8 KB), deshalb PSRAM
     static PatchData& pd = *(PatchData*)ps_calloc(1, sizeof(PatchData));
     memset(&pd, 0, sizeof(pd));
     JsonArray arr = doc["devices"].as<JsonArray>();
     int i = 0;
+    bool hasXY = false;
     for (JsonObject dev : arr) {
         if (i >= MAX_DEVICES) break;
         pd.devices[i].channel   = dev["channel"]   | 0;
@@ -361,6 +427,7 @@ void ColorSourceAPI::_parsePatch(const String& json) {
         pd.devices[i].space     = dev["space"]      | 1;
         pd.devices[i].footprint = dev["footprint"]  | 1;
         pd.devices[i].zone      = dev["zone"]       | 0;
+        hasXY |= dev["x"].is<float>();
         pd.devices[i].x         = dev["x"]          | 0.0f;
         pd.devices[i].y         = dev["y"]          | 0.0f;
         strlcpy(pd.devices[i].manufacturer, dev["manufacturer"] | "", sizeof(pd.devices[i].manufacturer));
@@ -375,6 +442,7 @@ void ColorSourceAPI::_parsePatch(const String& json) {
         i++;
     }
     pd.count = i;
+    _placeDevices(pd, doc["topo"], hasXY);
 
     memset(_patched, 0, sizeof(_patched));
     for (int k = 0; k < pd.count; k++) {
@@ -383,4 +451,5 @@ void ColorSourceAPI::_parsePatch(const String& json) {
     }
 
     if (_cbPatch) _cbPatch(pd);
+    return true;
 }

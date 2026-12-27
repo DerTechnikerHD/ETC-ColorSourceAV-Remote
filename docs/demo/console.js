@@ -136,13 +136,18 @@ export class DemoConsole {
         return { channel: i, level, r, g, b, selected: c.selected };
       }) };
       case "patch": return { devices: this.channels.map((c, i) => ({
-        channel: i, dmx: 1 + i * 16, space: 1, footprint: c.moves ? 16 : 5, x: c.x, y: c.y,
-        manufacturer: c.moves ? "Demo" : "ETC", model: c.model })) };
+        channel: i, dmx: 1 + i * 16, space: 1, footprint: c.moves ? 16 : 5,
+        manufacturer: c.moves ? "Demo" : "ETC", model: c.model })),
+        // Bühnenraster wie am Pult: 8 Zeilen, 16 Spalten, -1 ist leer
+        topo: Array.from({ length: 128 }, (_, k) => {
+          const col = k % 16, row = k >> 4, i = row / 2 * 8 + col / 2;
+          return { channel: col % 2 || row % 2 || i >= this.channels.length ? -1 : i };
+        }) };
       case "playbacks": return { playbackPage: this.page, playbacks: Array.from({ length: 10 }, (_, i) => {
         const p = this.page === 1 && this.playbacks[i];
-        return { level: p ? Math.round(p.level * 255) : 0, contentFlags: p ? 1 : 0, text: p ? name(p) : "" };
+        return { level: p ? Math.round(p.level * 255) : 0, contentFlags: p ? 7 : 0, contentType: p ? "Mem" : "", text: p ? name(p) : "" };
       }) };
-      case "cueList": return { steps: this.cues.map((c, i) => ({ cue: `${i + 1}`, text: name(c), inTime: "2.5", outTime: "2.5", followTime: "" })) };
+      case "cueList": return { steps: this.cues.map((c, i) => ({ cue: (i + 1) * 10, text: name(c), upTime: 25, downTime: 25, waitTime: 0 })) };
     }
     return {};
   }

@@ -71,7 +71,7 @@ private:
     bool _parseChannels(const String& json);
     void _parsePlaybacks(const String& json);
     void _parseCueList(const String& json);
-    void _parsePatch(const String& json);
+    bool _parsePatch(const String& json);
     void _drainCmdQueue();
     void _stepChannel(int dir);
     void _pollForFader();
@@ -83,6 +83,7 @@ private:
     bool        _patchDirty = true;
 
     ChannelsData _channels{};                 // letzte Antwort
+    bool        _level255 = false;            // Pegel kommen als 0–255 statt 0–100
     bool        _patched[MAX_CHANNELS] = {};  // belegte Kanäle, alle false = unbekannt
 
     char        _latest[CMD_MAX_LEN] = "";   // leer = nichts zu senden

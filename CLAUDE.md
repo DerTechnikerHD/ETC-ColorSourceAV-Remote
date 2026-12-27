@@ -78,6 +78,14 @@ Die Konsole hat dafür keinen Befehl. `CMD_CHANNEL_PREV` und `CMD_CHANNEL_NEXT` 
 
 Schickt `activate` und danach `execute`. Laut ETC-Hilfe zum [Playback Toy](https://www.etcconnect.com/webdocs/Controls/ColorSourceAV_onlinehelp/en/Content/ButtonPlaybackToy.html) startet das eine nur die Helligkeit, das andere nur Farbe, Position usw. An einer echten Konsole noch nicht erprobt.
 
+### Antworten des Pults
+
+Abgeglichen mit einem Mitschnitt von einem echten Pult (Dezember 2026). Bestätigt: `channel` ab 0, `playbackPage` ab 1, `contentType` „Mem“ oder leer, `activeCue` leer, wenn nichts läuft, `cs/get/patch` rund 315.000 Zeichen, die sichtbaren Geräte ohne `x` und `y`.
+
+- Der Patch wird mit Filter gelesen, damit nur die nötigen Felder im Speicher landen. Bricht die Antwort ab, wird er nach 3 s neu geholt.
+- Die Lage im Bühnenplan kommt aus dem Raster `topo` (16 Spalten, `channel` ab 0, -1 leer). **Nicht am Pult bestätigt**, ebenso Cue-Nummern und Zeiten ×10 (`upTime`, `downTime`, `waitTime`).
+- Ob Kanalpegel 0–100 oder 0–255 sind, ist offen. Ab dem ersten Wert über 100 rechnet `_parseChannels()` um.
+
 ### Konsolensuche
 
 `ConsoleDiscovery` durchsucht das eigene /24-Netz auf dem Konsolen-Port und prüft `/cs/get/status`. `SettingsView` startet sie auf Knopfdruck und selbstständig, wenn die Konsole 10 s fehlt (höchstens jede Minute). Automatisch verbunden wird nur bei genau einem Treffer.
@@ -151,7 +159,7 @@ Alle GPIO-Pins in `src/config/HardwareConfig.h`. Bei anderem Board nur diese Dat
 
 ## Konsolen-API
 
-HTTP GET, kein Auth, kein Body. Level-Skalen: Kanäle 0–100 (%), Playbacks 0–255. Kanalnummern: 0-basiert intern, **1-basiert** in der API.
+HTTP GET, kein Auth, kein Body. Level-Skalen: Kanäle 0–100 (%, beim Lesen ungeklärt), Playbacks 0–255. Kanalnummern: 0-basiert intern, **1-basiert** in der API.
 
 Offizielle Befehlsliste (OSC, die HTTP-Pfade sind gleich aufgebaut): https://www.etcconnect.com/webdocs/Controls/ColorSourceAV_onlinehelp/en/Content/CommandsOSC.html
 

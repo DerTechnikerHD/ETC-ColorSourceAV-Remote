@@ -41,17 +41,21 @@ void StageView::updatePatch(const PatchData& data) {
 
     _patchCount = data.count < MAX_CHANNELS ? data.count : MAX_CHANNELS;
     lv_obj_set_hidden(_lblEmpty, _patchCount > 0);
+    // Im Raster des Pults müssen bis zu 16 × 8 Symbole nebeneinander passen
+    int size = ICON_SIZE;
+    if (data.cols) size = LV_MIN(size, LV_MIN(CONTENT_W / data.cols, CONTENT_H / data.rows) - 2);
     for (int i = 0; i < _patchCount; i++) {
         const auto& dev = data.devices[i];
         _channelMap[i] = dev.channel;
+        if (dev.x < 0) continue;
 
         lv_obj_t* obj = lv_obj_create(_stageCont);
-        lv_obj_set_size(obj, ICON_SIZE, ICON_SIZE);
+        lv_obj_set_size(obj, size, size);
         
         // Positionierung (X/Y sind 0.0 - 1.0)
         // Wir lassen etwas Rand (22px) damit die Icons nicht halb aus dem Bild hängen
-        int x = (int)(dev.x * (CONTENT_W - ICON_SIZE));
-        int y = (int)(dev.y * (CONTENT_H - ICON_SIZE));
+        int x = (int)(dev.x * (CONTENT_W - size));
+        int y = (int)(dev.y * (CONTENT_H - size));
         lv_obj_set_pos(obj, x, y);
 
         lv_obj_set_style_bg_color(obj, C_SURFACE, 0);
